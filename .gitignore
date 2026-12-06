@@ -1,8 +1,12 @@
 **/target/
 .tools/
+.idea/
+*.iml
+.vscode/
 storage/crawler.pid
 storage/crawler.lock
 storage/dataset.db
 storage/**/*.db-journal
 storage/**/*.db-wal
 storage/**/*.db-shm
+storage/lucene_index/
