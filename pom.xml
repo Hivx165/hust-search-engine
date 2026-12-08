@@ -8,18 +8,25 @@
     <artifactId>hust-search-engine</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>HUST Search Engine - Parent</name>
+    <name>HUST Search Engine Root</name>
 
+    <!-- Danh sách các module đã được gộp -->
     <modules>
+        <module>web-app-module</module>
         <module>crawler-module</module>
         <module>lucene-core-module</module>
+        <module>evaluation-module</module>
+        <module>parser-module</module>
     </modules>
 
+    <!-- Tổng hợp các biến phiên bản (Properties) -->
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        
+        <!-- Các phiên bản thư viện của Thành viên 4 -->
         <lucene.version>9.10.0</lucene.version>
         <jackson.version>2.17.0</jackson.version>
         <junit.version>5.10.2</junit.version>
@@ -27,6 +34,7 @@
         <logback.version>1.5.3</logback.version>
     </properties>
 
+    <!-- Quản lý phiên bản thư viện trung tâm (Lấy từ TV4) -->
     <dependencyManagement>
         <dependencies>
             <!-- Apache Lucene -->

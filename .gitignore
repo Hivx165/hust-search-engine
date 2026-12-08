@@ -1,8 +1,15 @@
 **/target/
+**/bin/
+out/
 .tools/
 .idea/
 *.iml
 .vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
 storage/crawler.pid
 storage/crawler.lock
 storage/dataset.db
