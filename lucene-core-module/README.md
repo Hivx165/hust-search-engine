@@ -1,205 +1,135 @@
-# Phần việc thành viên 4: Lõi tìm kiếm, BooleanQuery và xếp hạng
+# Lucene Core Module — Lập chỉ mục & Lõi Tìm kiếm (Apache Lucene 9.12)
 
-Yêu cầu: JDK 17+, Maven 3.9+ (hoặc wrapper `./mvnw` sẵn có). Từ thư mục gốc dự án:
+Module lõi chịu trách nhiệm phân tích văn bản tiếng Việt, chuẩn hóa lược đồ tài liệu, quản lý Inverted Index trên đĩa (`FSDirectory`) và thực thi tìm kiếm toàn văn xếp hạng **BM25** cho hệ thống **HUST Search Engine**.
 
-```powershell
-mvn -pl lucene-core-module -am clean test
-```
+---
 
-Hoặc chạy nhanh bằng Maven wrapper không cần cài Maven cục bộ:
+## Yêu cầu & Kiểm thử nhanh
 
-```powershell
-# Trên Linux / macOS:
+Yêu cầu: **JDK 17+**, **Maven 3.9+** (hoặc dùng Maven Wrapper `./mvnw` sẵn có).
+
+Chạy toàn bộ bộ kiểm thử từ thư mục gốc dự án:
+
+```bash
+# Linux / macOS
 ./mvnw test -pl lucene-core-module
 
-# Trên Windows PowerShell:
+# Windows PowerShell
 .\mvnw.cmd test -pl lucene-core-module
 ```
 
-Module thực hiện toàn bộ chức năng xử lý truy vấn văn bản, tạo câu truy vấn phức hợp `BooleanQuery` (MUST/SHOULD), tính điểm xếp hạng theo mô hình **BM25**, gán trọng số ưu tiên trường Tiêu đề (**Title Boosting**) và tự động trích đoạn bôi đậm từ khóa bằng **Lucene Highlighter**.
-
 ---
 
-## Kiến trúc lõi tìm kiếm và cơ chế xếp hạng
+## Cấu trúc mã nguồn
 
-Lớp trung tâm là [`LuceneSearchService.java`](src/main/java/edu/hust/search/query/LuceneSearchService.java), mở `Directory` (trên đĩa qua `FSDirectory` hoặc trong RAM qua `ByteBuffersDirectory`), quản lý `IndexReader` và `IndexSearcher`.
-
-- **Thuật toán xếp hạng:** Cấu hình mặc định sử dụng `BM25Similarity`. Điểm số $Score(D, Q)$ của từng tài liệu được tính toán dựa trên tần suất từ (TF), nghịch đảo tần suất tài liệu (IDF) và chuẩn hóa độ dài văn bản của Lucene.
-- **Làm mới chỉ mục (Index Reloading):** Phương thức `refreshReader()` kiểm tra và mở phiên bản mới của chỉ mục qua `DirectoryReader.openIfChanged(...)`, giúp hệ thống tìm thấy bài viết mới cào mà không cần khởi động lại tiến trình chạy ngầm.
-- **Tìm kiếm phân trang (`searchPaged`):** Nhận `queryText`, `subdomain`, `page` và `pageSize`. Phương thức tính `topK = page * pageSize`, thực thi truy vấn qua `searcher.search(query, topK)`, cắt mảng `ScoreDoc[]` theo khoảng trang và đóng gói vào [`SearchResponseDTO.java`](src/main/java/edu/hust/search/query/SearchResponseDTO.java) gồm tổng số tài liệu khớp (`totalHits`), danh sách kết quả và thời gian thực thi mili-giây.
-
----
-
-## Cơ chế truy vấn BooleanQuery và Field Boosting
-
-Lớp [`QueryBuilderHelper.java`](src/main/java/edu/hust/search/query/QueryBuilderHelper.java) chuyển đổi chuỗi từ khóa của người dùng thành cây truy vấn `Query` của Lucene:
-
-- **Tách từ và lọc từ dừng:** Dùng `VietnameseLuceneAnalyzer` để trích xuất token. Các từ dừng phổ biến (`và`, `là`, `của`, `các`, `những`...) tự động bị loại bỏ để giảm nhiễu.
-- **Logic MUST và SHOULD:**
-  - `Occur.MUST`: Áp dụng cho các từ khóa bắt buộc phải xuất hiện. Khi tìm kiếm thông thường (`matchAllTerms = true`), mỗi từ khóa bắt buộc phải có mặt trong bài viết (ở Tiêu đề HOẶC Nội dung).
-  - `Occur.SHOULD`: Áp dụng cho các từ khóa phụ trợ trong tìm kiếm nâng cao (`searchAdvanced(mustKeyword, shouldKeyword)`). Nếu tài liệu chứa thêm từ khóa này, điểm xếp hạng sẽ được cộng thêm vào tổng điểm BM25.
-  - `Occur.FILTER`: Khi có tham số `subdomain` (ví dụ `soict.hust.edu.vn`), bộ lọc `TermQuery` được gắn cờ `FILTER`. Điều kiện này chỉ kiểm tra đúng/sai mà không can thiệp làm méo mó điểm số BM25.
-- **Trọng số Boosting đa trường:** Khớp từ khóa trong trường `title` được gán trọng số gấp đôi so với trường `content`:
-  $$Boost_{title} = 2.0, \quad Boost_{content} = 1.0$$
-  Tài liệu có từ khóa xuất hiện ngay ở tiêu đề luôn được đẩy lên các vị trí đầu tiên trong danh sách trả về.
-
----
-
-## Bôi đậm từ khóa và trích đoạn (Lucene Highlighter)
-
-Tìm kiếm không trả về toàn bộ nội dung thô (có thể dài hàng chục trang) mà sử dụng gói `org.apache.lucene.search.highlight`:
-
-- `SimpleHTMLFormatter`: Bọc từ khóa tìm thấy trong cặp thẻ `<mark>` và `</mark>`.
-- `QueryScorer`: Chấm điểm các đoạn văn dựa trên câu truy vấn gốc.
-- `SimpleSpanFragmenter`: Chia nhỏ văn bản thành các đoạn trích có độ dài tối đa 160 ký tự xung quanh vị trí xuất hiện từ khóa.
-- **Bôi đậm đồng thời cả hai trường:**
-  - Tiêu đề (`title`): Giữ nguyên câu tiêu đề và bôi đậm từ khóa khớp.
-  - Trích đoạn (`snippet`): Lấy đoạn trích có điểm liên quan cao nhất từ `content`. Nếu bài viết ngắn hoặc từ khóa chỉ nằm ở tiêu đề, hệ thống dùng cơ chế fallback tự động cắt 160 ký tự đầu của nội dung bài viết để giao diện không bị trống.
-
----
-
-## Dữ liệu và mã nguồn bàn giao cho thành viên 3
-
-Thành viên 3 phụ trách phần **Lập chỉ mục (Index)**. Để module tìm kiếm hoạt động đồng bộ với module ghi chỉ mục, các thành phần dùng chung đã được chuẩn hóa sẵn trong module này:
-
-1. **[`DocumentSchema.java`](src/main/java/edu/hust/search/index/DocumentSchema.java):** Định nghĩa tên trường và kiểu dữ liệu chuẩn:
-   - `DocumentSchema.FIELD_ID` (`"id"`): `StringField` (Stored) - Mã băm bài viết.
-   - `DocumentSchema.FIELD_URL` (`"url"`): `StoredField` - Đường dẫn bài viết gốc.
-   - `DocumentSchema.FIELD_TITLE` (`"title"`): `TextField` (Stored) - Tiêu đề bài viết.
-   - `DocumentSchema.FIELD_CONTENT` (`"content"`): `TextField` (Stored) - Nội dung sạch đã bóc tách từ HTML/PDF.
-   - `DocumentSchema.FIELD_SUBDOMAIN` (`"subdomain"`): `StringField` (Stored) - Ví dụ `soict.hust.edu.vn`.
-   - `DocumentSchema.FIELD_CRAWLED_DATE` (`"crawled_date"`): `LongPoint` và `StoredField` - Timestamp thời điểm cào.
-   - `DocumentSchema.FIELD_FILE_TYPE` (`"file_type"`): `StringField` (Stored) - HTML, PDF, DOCX.
-2. **[`VietnameseLuceneAnalyzer.java`](src/main/java/edu/hust/search/analyzer/VietnameseLuceneAnalyzer.java):** Kế thừa `Analyzer`, cấu hình `StandardTokenizer`, `LowerCaseFilter` và tự nạp từ dừng từ file `src/main/resources/vietnamese_stopwords.txt`.
-
-### Code mẫu thành viên 3 sử dụng để hoàn thiện `LuceneIndexManager.java`:
-
-```java
-package edu.hust.search.index;
-
-import edu.hust.search.analyzer.VietnameseLuceneAnalyzer;
-import org.apache.lucene.document.Document;
-import org.apache.lucene.index.IndexWriter;
-import org.apache.lucene.index.IndexWriterConfig;
-import org.apache.lucene.index.Term;
-import org.apache.lucene.store.Directory;
-import org.apache.lucene.store.FSDirectory;
-
-import java.io.Closeable;
-import java.io.IOException;
-import java.nio.file.Paths;
-
-public class LuceneIndexManager implements Closeable {
-    private final IndexWriter writer;
-
-    public LuceneIndexManager(String indexPath) throws IOException {
-        Directory dir = FSDirectory.open(Paths.get(indexPath));
-        VietnameseLuceneAnalyzer analyzer = new VietnameseLuceneAnalyzer();
-        IndexWriterConfig config = new IndexWriterConfig(analyzer);
-        // Tối ưu hóa bộ đệm RAM 256MB theo yêu cầu đề bài
-        config.setRAMBufferSizeMB(256.0);
-        config.setOpenMode(IndexWriterConfig.OpenMode.CREATE_OR_APPEND);
-        this.writer = new IndexWriter(dir, config);
-    }
-
-    public void indexArticle(String id, String url, String title, String content, 
-                             String subdomain, long crawledDate, String fileType, String contentHash) throws IOException {
-        Document doc = DocumentSchema.createDocument(id, url, title, content, subdomain, crawledDate, fileType, contentHash);
-        writer.updateDocument(new Term(DocumentSchema.FIELD_ID, id), doc);
-    }
-
-    public void commit() throws IOException {
-        writer.commit();
-    }
-
-    @Override
-    public void close() throws IOException {
-        writer.close();
-    }
-}
+```text
+lucene-core-module/src/main/java/edu/hust/search/
+├── analyzer/
+│   └── VietnameseLuceneAnalyzer.java   # WhitespaceTokenizer -> LowerCase -> PunctuationStrip -> StopFilter
+├── model/
+│   └── DocumentModel.java              # POJO chuẩn hóa dữ liệu đầu vào từ parser-module (JSON/JSONL)
+├── index/
+│   ├── DocumentSchema.java             # Lược đồ 8 trường chuẩn trong Lucene Document
+│   ├── IndexStats.java                 # Record thống kê chỉ mục (numDocs, maxDoc, hasDeletions)
+│   ├── LuceneIndexManager.java         # IndexWriter (256MB RAM buffer), upsert, batch import JSON/JSONL
+│   └── MainIndexer.java                # CLI nạp dữ liệu JSON/JSONL vào storage/lucene_index
+├── query/
+│   ├── QueryBuilderHelper.java         # BooleanQuery (MUST/SHOULD/FILTER), Title Boost x2.0 & Phrase Boost
+│   ├── LuceneSearchService.java        # IndexSearcher (BM25), phân trang, trích đoạn (snippet)
+│   ├── SearchResponseDTO.java          # DTO kết quả phân trang (totalHits, page, pageSize, executionTimeMs)
+│   └── SearchResultDTO.java            # DTO từng tài liệu trả về
+└── util/
+    └── MockDatasetGenerator.java       # Sinh tập dữ liệu giả lập phục vụ kiểm thử đơn vị
 ```
 
-### Việc còn lại thành viên 3 phải làm:
-- Viết pipeline đọc dữ liệu từ `parser-module` (TV2) hoặc file JSON/SQLite từ `crawler-module` (TV1).
-- Nạp toàn bộ dữ liệu vào `IndexWriter` để sinh ra thư mục Index chứa tối thiểu **1.000 bài viết** trên đĩa cục bộ (ví dụ: `storage/lucene_index`).
+---
+
+## 1. Phân tích tiếng Việt & Lược đồ tài liệu
+
+### `VietnameseLuceneAnalyzer`
+[`VietnameseLuceneAnalyzer.java`](src/main/java/edu/hust/search/analyzer/VietnameseLuceneAnalyzer.java) kế thừa `org.apache.lucene.analysis.Analyzer`, xử lý token theo chuỗi 4 bước:
+1. **`WhitespaceTokenizer`**: tách theo khoảng trắng (giữ nguyên dấu `_` nếu đầu vào có từ ghép đã tách sẵn).
+2. **`LowerCaseFilter`**: chuẩn hóa toàn bộ token về chữ thường.
+3. **`PunctuationStripFilter`**: loại bỏ dấu câu đầu/cuối token nhưng vẫn giữ ký tự chữ, số và `_`.
+4. **`StopFilter`**: loại bỏ từ dừng tiếng Việt nạp từ [`src/main/resources/vietnamese_stopwords.txt`](src/main/resources/vietnamese_stopwords.txt).
+
+### `DocumentSchema`
+[`DocumentSchema.java`](src/main/java/edu/hust/search/index/DocumentSchema.java) ánh xạ [`DocumentModel.java`](src/main/java/edu/hust/search/model/DocumentModel.java) thành 8 trường trong Lucene `Document`:
+
+| Hằng số / Tên trường | Kiểu Lucene Field | Stored | Mục đích |
+| :--- | :--- | :---: | :--- |
+| `FIELD_ID` (`"id"`) | `StringField` | Có | Định danh duy nhất (`SHA-256(url)`), khóa cho `updateDocument` |
+| `FIELD_URL` (`"url"`) | `StoredField` | Có | Đường dẫn gốc của bài viết/tài liệu |
+| `FIELD_TITLE` (`"title"`) | `TextField` | Có | Tiêu đề (được phân tích từ, boost $\times 2.0$) |
+| `FIELD_CONTENT` (`"content"`) | `TextField` | Có | Nội dung văn bản sạch (tìm kiếm toàn văn và trích snippet) |
+| `FIELD_SUBDOMAIN` (`"subdomain"`) | `StringField` | Có | Tên miền con (ví dụ `soict.hust.edu.vn`), lọc bằng `Occur.FILTER` |
+| `FIELD_FILE_TYPE` (`"file_type"`) | `StringField` | Có | Loại tệp (`HTML`, `PDF`, `DOCX`, ...) |
+| `FIELD_CRAWLED_DATE` (`"crawled_date"`) | `LongPoint` + `StoredField` + `NumericDocValuesField` | Có | Thời điểm thu thập (epoch millis), hỗ trợ lọc khoảng & sắp xếp |
+| `FIELD_CONTENT_HASH` (`"content_hash"`) | `StoredField` | Có | Mã băm SHA-256 nội dung phục vụ kiểm tra thay đổi |
 
 ---
 
-## Dữ liệu và mã nguồn bàn giao cho thành viên 5
+## 2. Lập chỉ mục (`LuceneIndexManager` & `MainIndexer`)
 
-Thành viên 5 phụ trách **Web UI** và **Đo đạc chỉ số MAP**. Dữ liệu đầu ra của tìm kiếm đã được đóng gói hoàn chỉnh:
-
-1. **[`SearchResultDTO.java`](src/main/java/edu/hust/search/query/SearchResultDTO.java):** Đối tượng một kết quả (id, url, title, snippet có thẻ `<mark>`, score, subdomain, crawledDate, fileType).
-2. **[`SearchResponseDTO.java`](src/main/java/edu/hust/search/query/SearchResponseDTO.java):** Đối tượng bọc phân trang (query, totalHits, page, pageSize, executionTimeMs, results).
-
-### Code mẫu thành viên 5 tích hợp vào Spring Boot REST Controller:
-
-```java
-package edu.hust.web.controller;
-
-import edu.hust.search.query.LuceneSearchService;
-import edu.hust.search.query.SearchResponseDTO;
-import org.springframework.web.bind.annotation.*;
-
-@RestController
-@RequestMapping("/api")
-@CrossOrigin(origins = "*")
-public class SearchApiController {
-
-    private final LuceneSearchService searchService;
-
-    // Truyền đường dẫn thư mục Index do TV3 tạo ra
-    public SearchApiController() throws Exception {
-        this.searchService = new LuceneSearchService("storage/lucene_index");
-    }
-
-    @GetMapping("/search")
-    public SearchResponseDTO search(
-            @RequestParam(name = "q", defaultValue = "") String keyword,
-            @RequestParam(name = "subdomain", required = false) String subdomain,
-            @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size
-    ) throws Exception {
-        return searchService.searchPaged(keyword, subdomain, page, size);
-    }
-}
-```
-
-### Code mẫu thành viên 5 dùng để đo chỉ số MAP (`MapCalculator.java`):
-
-```java
-// Lấy Top-50 kết quả cho 1 câu truy vấn thử nghiệm
-List<SearchResultDTO> results = searchService.search(queryText, 50);
-List<String> retrievedDocIds = results.stream().map(SearchResultDTO::getId).toList();
-
-// Tính Average Precision (AP) so với tập nhãn ground truth
-double ap = MapCalculator.calculateAveragePrecision(retrievedDocIds, groundTruthRelevantDocIds);
-```
-
-### Việc còn lại thành viên 5 phải làm:
-- Thiết kế Web UI trong `web-app-module/src/main/resources/static/` có ô tìm kiếm, dropdown chọn subdomain, phân trang và render thẻ `<mark>`.
-- Soạn tập 25 câu truy vấn thử nghiệm ($|Q| \sim 3$) và file nhãn `ground_truth_relevance.csv`.
-- Chạy module `evaluation-module` đo MAP và so sánh giữa 2 trường hợp: có Title Boost ($Boost = 2.0$) và không có Title Boost ($Boost = 1.0$) để lấy số liệu làm báo cáo.
+- **[`LuceneIndexManager.java`](src/main/java/edu/hust/search/index/LuceneIndexManager.java)**:
+  - Cấu hình `IndexWriterConfig` với `RAMBufferSizeMB = 256.0` và `OpenMode.CREATE_OR_APPEND`.
+  - Hỗ trợ `upsertDocument(DocumentModel)` (idempotent theo `FIELD_ID`), `indexBatch(List<DocumentModel>)`, `deleteDocumentById(String)` và `importFromJsonFile(Path)` (tự động nhận diện cả JSON array và JSON Lines).
+  - Cung cấp `getIndexStats()` trả về [`IndexStats.java`](src/main/java/edu/hust/search/index/IndexStats.java).
+- **[`MainIndexer.java`](src/main/java/edu/hust/search/index/MainIndexer.java)**:
+  - Chạy trực tiếp từ thư mục gốc dự án để nạp dữ liệu JSON/JSONL đã bóc tách vào `storage/lucene_index`:
+    ```bash
+    ./mvnw -pl lucene-core-module exec:java -Dexec.mainClass="edu.hust.search.index.MainIndexer"
+    ```
+  - Hỗ trợ truyền tùy chọn đường dẫn file JSON và thư mục chỉ mục qua tham số dòng lệnh:
+    ```bash
+    ./mvnw -pl lucene-core-module exec:java \
+      -Dexec.mainClass="edu.hust.search.index.MainIndexer" \
+      -Dexec.args="storage/json_data/parsed_documents.json storage/lucene_index"
+    ```
 
 ---
 
-## Kiểm chứng và giới hạn nghiệm thu
+## 3. Lõi tìm kiếm, Xếp hạng & Trích đoạn
 
-Bộ kiểm thử tự động gồm 13 test case độc lập:
+### `QueryBuilderHelper`
+[`QueryBuilderHelper.java`](src/main/java/edu/hust/search/query/QueryBuilderHelper.java) chuyển truy vấn thô thành cây `Query` của Lucene:
+- **Phân tích truy vấn**: tách token và loại bỏ stopwords qua `VietnameseLuceneAnalyzer`.
+- **Cấu trúc `BooleanQuery`**:
+  - `Occur.MUST`: từ khóa bắt buộc xuất hiện (trong `title` hoặc `content`).
+  - `Occur.SHOULD`: từ khóa phụ trợ cộng điểm xếp hạng trong `buildAdvancedQuery(...)`, đồng thời tự động cộng thêm `PhraseQuery` boost (cho cả `title` và `content`) khi truy vấn có từ 2 token trở lên.
+  - `Occur.FILTER`: lọc chính xác theo `subdomain` mà không làm sai lệch điểm số BM25.
+- **Field Boosting**: mặc định `DEFAULT_TITLE_BOOST = 2.0f`, `DEFAULT_CONTENT_BOOST = 1.0f`.
 
-- **[`QueryBuilderHelperTest`](src/test/java/edu/hust/search/query/QueryBuilderHelperTest.java):**
-  - Tách token và loại bỏ stopwords tiếng Việt.
-  - Tạo `BooleanQuery` dạng MUST (`matchAllTerms = true`) và SHOULD (`matchAllTerms = false`).
-  - Gắn điều kiện `FILTER` cho subdomain.
-  - Tạo câu truy vấn nâng cao kết hợp MUST và SHOULD có Boost.
-  - Xử lý truy vấn rỗng (`MatchAllDocsQuery`).
-- **[`LuceneSearchServiceTest`](src/test/java/edu/hust/search/query/LuceneSearchServiceTest.java):**
-  - Khởi tạo index mẫu trong RAM (`ByteBuffersDirectory`) với 4 bài viết mẫu của các subdomain khác nhau (`ctsv`, `ts`, `soict`, `sami`).
-  - **Kiểm chứng Title Boosting:** Bài viết có từ khóa ở Tiêu đề đạt điểm BM25 cao hơn và được xếp trên bài viết chỉ có từ khóa ở Nội dung.
-  - **Kiểm chứng MUST & SHOULD:** Kiểm tra kết quả lọc đúng bài viết thỏa mãn cả hai điều kiện.
-  - **Kiểm chứng Lọc Subdomain:** Giới hạn chỉ trả về kết quả thuộc đúng phân vùng yêu cầu.
-  - **Kiểm chứng Highlighter:** Đoạn trích và tiêu đề có chứa cặp thẻ `<mark>` và `</mark>`.
-  - **Kiểm chứng Phân trang:** Kiểm tra `page`, `pageSize`, `totalHits` qua các trang 1 và 2.
-  - **Kiểm chứng Thời gian phản hồi:** Đảm bảo thực thi dưới 100ms.
+### `LuceneSearchService`
+[`LuceneSearchService.java`](src/main/java/edu/hust/search/query/LuceneSearchService.java) thực thi tìm kiếm trên `FSDirectory` hoặc `ByteBuffersDirectory`:
+- **Mô hình xếp hạng**: `BM25Similarity`.
+- **Tự động làm mới chỉ mục**: gọi `refreshReader()` (`DirectoryReader.openIfChanged(...)`) trước mỗi truy vấn để nhận dữ liệu mới mà không cần khởi động lại ứng dụng.
+- **Phân trang an toàn (`searchPaged`)**: cắt `ScoreDoc[]` theo `(page, pageSize)` với trần bảo vệ `MAX_TOP_K = 10_000`, trả về [`SearchResponseDTO.java`](src/main/java/edu/hust/search/query/SearchResponseDTO.java) gồm `totalHits`, `page`, `pageSize`, `executionTimeMs` và danh sách [`SearchResultDTO.java`](src/main/java/edu/hust/search/query/SearchResultDTO.java).
+- **Tiêu đề & Đoạn trích (`snippet`)**:
+  - Giữ nguyên **toàn bộ tiêu đề gốc (`title`)** để tránh bị cắt ngắn trên giao diện.
+  - Dùng `Highlighter` với `SimpleHTMLFormatter("", "")`, `QueryScorer` và `SimpleSpanFragmenter` (160 ký tự) để chọn đoạn văn bản sạch liên quan nhất từ `content` (fallback về 160 ký tự đầu nếu không trích được đoạn khớp).
 
-Tất cả kiểm thử hiện dùng `ByteBuffersDirectory` trong bộ nhớ, không phụ thuộc vào việc có mạng hay ổ đĩa. Khi tích hợp toàn hệ thống, chỉ cần truyền đường dẫn thư mục `FSDirectory` của TV3 vào constructor `LuceneSearchService(String indexPath)`.
+---
+
+## 4. Tích hợp với các module khác
+
+- **`web-app-module`**: khởi tạo bean `LuceneSearchService` trong `LuceneConfig` (mặc định đọc `storage/lucene_index`, có fallback `../storage/lucene_index`), gọi `searchPaged(keyword, subdomain, page, size)` qua `SearchService` và phục vụ REST API `GET /api/search`.
+- **`evaluation-module`**: mở chỉ mục ở chế độ read-only, dùng `VietnameseLuceneAnalyzer` và `QueryBuilderHelper.buildAdvancedQuery(...)` để đánh giá `MAP@50` trên 25 câu truy vấn (`test_queries.json`) và 118 nhãn đánh giá (`ground_truth_relevance.csv`).
+
+---
+
+## 5. Bộ kiểm thử tự động (19 test cases)
+
+Toàn bộ unit test chạy độc lập trong bộ nhớ (`ByteBuffersDirectory`) hoặc thư mục tạm (`@TempDir`), không cần mạng hay chỉ mục sẵn có:
+
+- **[`LuceneIndexManagerTest`](src/test/java/edu/hust/search/index/LuceneIndexManagerTest.java) (6 tests)**:
+  - Kiểm thử `VietnameseLuceneAnalyzer` (giữ `_`, chuẩn hóa chữ thường, bỏ dấu câu và stopwords).
+  - Đánh chỉ mục hàng loạt 1.050 tài liệu và kiểm tra `IndexStats`.
+  - Upsert idempotent theo `id` (cập nhật không làm tăng `numDocs`).
+  - Import từ file JSON.
+  - Truy vấn khoảng `LongPoint` và sắp xếp `NumericDocValuesField` theo `crawled_date`.
+  - Xóa tài liệu theo `id`.
+- **[`QueryBuilderHelperTest`](src/test/java/edu/hust/search/query/QueryBuilderHelperTest.java) (6 tests)**:
+  - Tách token & lọc stopwords, `BooleanQuery` (`MUST` / `SHOULD`), bộ lọc `subdomain` (`FILTER`), `buildAdvancedQuery` có Title Boost và xử lý truy vấn rỗng (`MatchAllDocsQuery`).
+- **[`LuceneSearchServiceTest`](src/test/java/edu/hust/search/query/LuceneSearchServiceTest.java) (7 tests)**:
+  - Tìm kiếm cơ bản, Title Boosting (khớp tiêu đề điểm BM25 cao hơn khớp nội dung), tìm kiếm nâng cao `MUST` + `SHOULD`, lọc `subdomain`, giữ nguyên tiêu đề đầy đủ & trích đoạn sạch không chứa `<mark>`, phân trang (`searchPaged`) và kiểm tra tốc độ phản hồi (< 100ms).
