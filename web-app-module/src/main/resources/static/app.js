@@ -1,37 +1,56 @@
+/**
+ * @typedef {Object} SearchDoc
+ * @property {string} title
+ * @property {string} url
+ * @property {string} snippet
+ */
+
+/**
+ * @typedef {Object} SearchResponse
+ * @property {number} totalResults
+ * @property {number} totalPages
+ * @property {number} currentPage
+ * @property {number} processingTimeMs
+ * @property {SearchDoc[]} results
+ */
+
+/**
+ * @typedef {Object} SubdomainItem
+ * @property {string} value
+ * @property {string} label
+ */
+
 const searchInput = document.getElementById("searchInput");
 const searchBtn = document.getElementById("searchBtn");
 const resultsContainer = document.getElementById("resultsContainer");
 const searchStats = document.getElementById("searchStats");
 const paginationContainer = document.getElementById("paginationContainer");
 const searchHistoryDropdown = document.getElementById("searchHistory");
-const HISTORY_KEY = "hust_search_history"; // Tên biến lưu trong trình duyệt
+const HISTORY_KEY = "hust_search_history";
 const searchBoxContainer = document.querySelector(".search-box-container");
 const subdomainFilter = document.getElementById("subdomainFilter");
-// Trạng thái toàn cục
-let currentKeyword = "";
 
-//TODO: EVENT LISTENERS
+let currentKeyword = "";
+let activeRequestId = 0;
+
+// TODO: EVENT LISTENERS
 searchBtn.addEventListener("click", () => triggerSearch());
 searchInput.addEventListener("keypress", (e) => {
   if (e.key === "Enter") triggerSearch();
 });
 
 window.addEventListener("DOMContentLoaded", async () => {
-  // Đọc các tham số trên thanh địa chỉ URL
   const urlParams = new URLSearchParams(window.location.search);
   const keyword = urlParams.get("keyword");
   const subdomain = urlParams.get("subdomain") || "";
-  const page = parseInt(urlParams.get("page")) || 1;
+  const page = parseInt(urlParams.get("page"), 10) || 1;
 
   await loadSubdomains(subdomain);
 
-  // Nếu có từ khóa trên thanh URL -> Tự động điền vào ô input và gọi tìm kiếm
   if (keyword) {
     searchInput.value = keyword;
     subdomainFilter.value = subdomain;
     currentKeyword = keyword;
-
-    // Gọi thẳng hàm fetch để bỏ qua bước lưu lịch sử khi mới load trang
     fetchResults(keyword, page);
   }
 });
@@ -43,20 +62,18 @@ subdomainFilter.addEventListener("change", () => {
 });
 
 window.addEventListener("popstate", (event) => {
-  if (event.state) {
-    const { keyword, subdomain, page } = event.state;
+  if (event.state && event.state.keyword) {
+    const { keyword, subdomain = "", page = 1 } = event.state;
     searchInput.value = keyword;
     subdomainFilter.value = subdomain;
     currentKeyword = keyword;
-
-    // Gọi lại hàm để render dữ liệu cũ mà không làm reload trang
-    fetchResults(keyword, page);
+    fetchResults(keyword, page, { pushHistory: false });
   } else {
-    // Nếu quay về trang chủ (không có tham số)
     resultsContainer.innerHTML = "";
     searchStats.textContent = "";
     paginationContainer.innerHTML = "";
     searchInput.value = "";
+    currentKeyword = "";
   }
 });
 
@@ -66,78 +83,112 @@ function triggerSearch() {
   currentKeyword = keyword;
 
   saveHistory(keyword);
-
   searchHistoryDropdown.classList.remove("show");
   searchBoxContainer.classList.remove("active");
   fetchResults(keyword, 1);
 }
 
-//TODO: CALL API Spring Boot
-function fetchResults(keyword, page) {
-  // loading skeleton
+// TODO: CALL API SPRING BOOT
+/**
+ * @param {string} keyword
+ * @param {number} page
+ * @param {{ pushHistory?: boolean }} [options]
+ */
+function fetchResults(keyword, page, options = {}) {
+  const { pushHistory = true } = options;
+  const requestId = ++activeRequestId;
+
   showLoadingSkeleton();
 
-  const subdomain = subdomainFilter.value;
+  const subdomain = subdomainFilter ? subdomainFilter.value : "";
   const uiUrl = `/?keyword=${encodeURIComponent(keyword)}&subdomain=${encodeURIComponent(subdomain)}&page=${page}`;
 
-  window.history.pushState({ keyword, subdomain, page }, "", uiUrl);
+  if (pushHistory) {
+    window.history.pushState({ keyword, subdomain, page }, "", uiUrl);
+  }
 
   const apiUrl = `/api/search?keyword=${encodeURIComponent(keyword)}&subdomain=${encodeURIComponent(subdomain)}&page=${page}`;
 
   fetch(apiUrl)
-    .then((response) => response.json())
-    .then((data) => {
+    .then(async (response) => {
+      if (!response.ok) {
+        let message = `Lỗi máy chủ (HTTP ${response.status}).`;
+        try {
+          const errBody = await response.json();
+          if (errBody && errBody.message) message = errBody.message;
+        } catch (_) {
+          // Bỏ qua nếu response lỗi không phải JSON
+        }
+        throw new Error(message);
+      }
+      return response.json();
+    })
+    .then((/** @type {SearchResponse} */ data) => {
+      if (requestId !== activeRequestId) return;
       renderResults(data);
       renderPagination(data);
     })
     .catch((error) => {
-      resultsContainer.innerHTML =
-        '<p style="color:red; padding: 20px;">Lỗi kết nối đến máy chủ.</p>';
+      if (requestId !== activeRequestId) return;
+      searchStats.textContent = "";
+      paginationContainer.innerHTML = "";
+      resultsContainer.innerHTML = `<p style="color:#d93025; padding: 20px;">Không thể tải kết quả: ${escapeHtml(error.message || "Lỗi kết nối đến máy chủ.")}</p>`;
       console.error(error);
     });
 }
 
-//TODO: RENDER RESULTS
+// TODO: RENDER RESULTS
+/**
+ * @param {SearchResponse} data
+ */
 function renderResults(data) {
-  searchStats.textContent = `Khoảng ${data.totalResults} kết quả (${(data.processingTimeMs / 1000).toFixed(2)} giây)`;
+  const totalResults = Number(data?.totalResults ?? 0);
+  const processingTimeMs = Number(data?.processingTimeMs ?? 0);
+  searchStats.textContent = `Khoảng ${totalResults} kết quả (${(processingTimeMs / 1000).toFixed(2)} giây)`;
   resultsContainer.innerHTML = "";
 
-  if (!data.results || data.results.length === 0) {
+  const docs = Array.isArray(data?.results) ? data.results : [];
+  if (docs.length === 0) {
     resultsContainer.innerHTML =
       '<p style="color: #5f6368; padding: 20px;">Không tìm thấy kết quả nào phù hợp.</p>';
     return;
   }
 
-  let htmlContent = "";
-  data.results.forEach((doc) => {
-    const breadcrumbText = formatBreadcrumb(doc.url);
-    const faviconSrc = `https://www.google.com/s2/favicons?domain=${doc.url}&sz=32`;
+  const htmlContent = docs
+    .map((doc) => {
+      const safeUrl = escapeAttr(doc.url || "#");
+      const breadcrumbText = formatBreadcrumb(doc.url || "");
+      const faviconSrc = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(doc.url || "")}&sz=32`;
 
-    htmlContent += `
-      <div class="result-item">
-          <a href="${doc.url}" target="_blank">
-              <div class="breadcrumb-url">
-                  <img class="favicon" src="${faviconSrc}" alt="icon" onerror="this.style.display='none'" />
-                  <span>${breadcrumbText}</span>
-              </div>
-              <h3 class="result-title">${doc.title}</h3>
-          </a>
-          <p class="result-snippet">${doc.snippet}</p>
-      </div>
-    `;
-  });
+      return `
+        <div class="result-item">
+            <a href="${safeUrl}" target="_blank" rel="noopener noreferrer">
+                <div class="breadcrumb-url">
+                    <img class="favicon" src="${escapeAttr(faviconSrc)}" alt="icon" onerror="this.style.display='none'" />
+                    <span>${breadcrumbText}</span>
+                </div>
+                <h3 class="result-title">${escapeHtml(doc.title || "")}</h3>
+            </a>
+            <p class="result-snippet">${doc.snippet || ""}</p>
+        </div>
+      `;
+    })
+    .join("");
 
   resultsContainer.innerHTML = htmlContent;
 }
-//TODO: PAGINATION
+
+// TODO: PAGINATION
+/**
+ * @param {SearchResponse} data
+ */
 function renderPagination(data) {
   paginationContainer.innerHTML = "";
-  if (data.totalPages <= 1) return;
-
-  const { currentPage, totalPages } = data;
+  const totalPages = Number(data?.totalPages ?? 0);
+  const currentPage = Number(data?.currentPage ?? 1);
+  if (totalPages <= 1) return;
 
   const maxVisibleButtons = 7;
-
   let startPage = Math.max(1, currentPage - Math.floor(maxVisibleButtons / 2));
   let endPage = startPage + maxVisibleButtons - 1;
 
@@ -171,7 +222,7 @@ function renderPagination(data) {
   for (let i = startPage; i <= endPage; i++) {
     const pageBtn = document.createElement("button");
     pageBtn.className = `page-btn ${i === currentPage ? "active" : ""}`;
-    pageBtn.textContent = i;
+    pageBtn.textContent = String(i);
     pageBtn.onclick = () => fetchResults(currentKeyword, i);
     paginationContainer.appendChild(pageBtn);
   }
@@ -186,7 +237,7 @@ function renderPagination(data) {
 
     const lastBtn = document.createElement("button");
     lastBtn.className = "page-btn";
-    lastBtn.textContent = totalPages;
+    lastBtn.textContent = String(totalPages);
     lastBtn.onclick = () => fetchResults(currentKeyword, totalPages);
     paginationContainer.appendChild(lastBtn);
   }
@@ -221,12 +272,11 @@ function showHistory() {
           <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"></path>
         </svg>
       </span>
-      <span class="history-text">${keyword}</span>
+      <span class="history-text">${escapeHtml(keyword)}</span>
     `;
 
     div.onmousedown = () => {
       searchInput.value = keyword;
-      // Xóa class khi click chọn
       searchHistoryDropdown.classList.remove("show");
       searchBoxContainer.classList.remove("active");
       triggerSearch();
@@ -234,7 +284,6 @@ function showHistory() {
     searchHistoryDropdown.appendChild(div);
   });
 
-  // Thêm class khi mở
   searchHistoryDropdown.classList.add("show");
   searchBoxContainer.classList.add("active");
 }
@@ -243,62 +292,71 @@ searchInput.addEventListener("focus", showHistory);
 
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".search-box-container")) {
-    // Xóa class khi click ra ngoài
     searchHistoryDropdown.classList.remove("show");
     searchBoxContainer.classList.remove("active");
   }
 });
 
-//TODO: BREADCRUMB
+// TODO: BREADCRUMB
+/**
+ * @param {string} urlStr
+ * @returns {string}
+ */
 function formatBreadcrumb(urlStr) {
   try {
     const urlObj = new URL(urlStr);
-    const hostname = urlObj.hostname.replace("www.", "");
+    const hostname = urlObj.hostname.replace(/^www\./, "");
     const paths = urlObj.pathname
       .split("/")
       .filter((p) => p.length > 0)
-      .slice(0, 2);
+      .slice(0, 2)
+      .map((p) => escapeHtml(p));
 
-    let breadcrumb = hostname;
+    let breadcrumb = escapeHtml(hostname);
     if (paths.length > 0) {
       breadcrumb += " &rsaquo; " + paths.join(" &rsaquo; ");
     }
     return breadcrumb;
-  } catch (e) {
-    return urlStr; // Trả về URL gốc nếu bị lỗi parse
+  } catch (_) {
+    return escapeHtml(urlStr);
   }
 }
 
-//TODO: LOADING STATE
+// TODO: LOADING STATE
 function showLoadingSkeleton() {
-  // Ẩn thống kê và phân trang cũ
   searchStats.innerHTML = "";
   paginationContainer.innerHTML = "";
 
   let skeletonHTML = "";
-  // Vẽ 5 bộ khung giả lập để người dùng xem trong lúc chờ
   for (let i = 0; i < 5; i++) {
     skeletonHTML += `
-        <div class="skeleton-item">
-            <div class="skeleton skeleton-url"></div>
-            <div class="skeleton skeleton-title"></div>
-            <div class="skeleton skeleton-text"></div>
-            <div class="skeleton skeleton-text short"></div>
-        </div>`;
+      <div class="skeleton-item">
+          <div class="skeleton skeleton-url"></div>
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-text"></div>
+          <div class="skeleton skeleton-text short"></div>
+      </div>`;
   }
   resultsContainer.innerHTML = skeletonHTML;
 }
 
-//TODO: LOAD SUBDOMAINS TỪ BACKEND
+// TODO: LOAD SUBDOMAINS TỪ BACKEND
+/**
+ * @param {string} [initialSubdomain]
+ */
 async function loadSubdomains(initialSubdomain = "") {
   const subdomainSelect = document.getElementById("subdomainFilter");
+  if (!subdomainSelect) return;
 
   try {
     const response = await fetch("/api/subdomains");
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    /** @type {SubdomainItem[]} */
     const data = await response.json();
 
-    subdomainSelect.innerHTML = ""; // Xóa dữ liệu cũ
-
+    subdomainSelect.innerHTML = "";
     data.forEach((item) => {
       const option = document.createElement("option");
       option.value = item.value;
@@ -306,13 +364,36 @@ async function loadSubdomains(initialSubdomain = "") {
       subdomainSelect.appendChild(option);
     });
 
-    // Nếu trên URL có sẵn subdomain (do người dùng tải lại trang hoặc copy link), thì tự động chọn đúng tùy chọn đó
     if (initialSubdomain) {
       subdomainSelect.value = initialSubdomain;
     }
   } catch (error) {
     console.error("Lỗi khi tải danh sách subdomain:", error);
-    // Fallback dự phòng nếu server lỗi
     subdomainSelect.innerHTML = '<option value="">Tất cả các Trường</option>';
   }
+}
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeAttr(value) {
+  const trimmed = String(value).trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return escapeHtml(trimmed);
+  }
+  return "#";
 }
