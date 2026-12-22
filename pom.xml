@@ -27,7 +27,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         
         <!-- Các phiên bản thư viện của Thành viên 4 -->
-        <lucene.version>9.10.0</lucene.version>
+        <lucene.version>9.12.0</lucene.version>
         <jackson.version>2.17.0</jackson.version>
         <junit.version>5.10.2</junit.version>
         <slf4j.version>2.0.12</slf4j.version>

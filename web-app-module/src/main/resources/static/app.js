@@ -167,9 +167,9 @@ function renderResults(data) {
                     <img class="favicon" src="${escapeAttr(faviconSrc)}" alt="icon" onerror="this.style.display='none'" />
                     <span>${breadcrumbText}</span>
                 </div>
-                <h3 class="result-title">${escapeHtml(doc.title || "")}</h3>
+                <h3 class="result-title">${sanitizeHighlight(doc.title || "")}</h3>
             </a>
-            <p class="result-snippet">${doc.snippet || ""}</p>
+            <p class="result-snippet">${sanitizeHighlight(doc.snippet || "")}</p>
         </div>
       `;
     })
@@ -384,6 +384,17 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/**
+ * Escapes all HTML except Lucene highlight <mark>...</mark> tags.
+ * @param {string} value
+ * @returns {string}
+ */
+function sanitizeHighlight(value) {
+  return escapeHtml(value)
+    .replace(/&lt;mark&gt;/gi, "<mark>")
+    .replace(/&lt;\/mark&gt;/gi, "</mark>");
 }
 
 /**

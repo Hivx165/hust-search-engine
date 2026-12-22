@@ -21,7 +21,16 @@ public class LuceneConfig {
     public LuceneSearchService luceneSearchService(
             @Value("${lucene.index.path:storage/lucene_index}") String indexPath)
             throws IOException {
-        Path path = Paths.get(indexPath).toAbsolutePath().normalize();
+        Path rawPath = Paths.get(indexPath);
+        Path path = rawPath.toAbsolutePath().normalize();
+
+        // Fallback to parent directory when launched from web-app-module/ (e.g. mvnw -pl web-app-module spring-boot:run)
+        if (!Files.isDirectory(path) && !rawPath.isAbsolute()) {
+            Path parentCandidate = Paths.get("..").resolve(rawPath).toAbsolutePath().normalize();
+            if (Files.isDirectory(parentCandidate)) {
+                path = parentCandidate;
+            }
+        }
 
         if (!Files.isDirectory(path)) {
             throw new IOException("Không tìm thấy thư mục Lucene index: " + path);
