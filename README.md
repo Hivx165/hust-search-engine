@@ -208,8 +208,15 @@ Kiểm thử riêng từng module:
    ./mvnw -pl crawler-module -am package -DskipTests
    java -jar crawler-module/target/crawler-module-1.0-SNAPSHOT.jar --max-documents 1000 --max-visits 10000
    ```
-2. **Nạp dữ liệu vào Lucene Index (`lucene-core-module`):**
-   - Dữ liệu JSON sạch từ `parser-module` được nạp vào `storage/lucene_index` thông qua [`MainIndexer.java`](lucene-core-module/src/main/java/edu/hust/search/index/MainIndexer.java).
+2. **Bóc tách dữ liệu & Nạp vào Lucene Index (`parser-module` → `lucene-core-module`):**
+   *(Cần chạy 1 lần trên máy mới vì `storage/lucene_index/` không lưu trên Git.)*
+   ```bash
+   ./mvnw install -DskipTests -pl lucene-core-module,crawler-module,web-app-module,parser-module
+   ./mvnw -pl parser-module exec:java -Dexec.mainClass="edu.hust.parser.BatchParser"
+   ./mvnw -pl lucene-core-module exec:java -Dexec.mainClass="edu.hust.search.index.MainIndexer"
+   ```
+   - `BatchParser` đọc `storage/crawler.db` + `storage/raw_html/`, `storage/raw_files/` và xuất `storage/json_data/parsed_documents.json`.
+   - [`MainIndexer.java`](lucene-core-module/src/main/java/edu/hust/search/index/MainIndexer.java) nạp toàn bộ dữ liệu sạch vào `storage/lucene_index`.
 3. **Chạy đánh giá MAP (`evaluation-module`):**
    ```bash
    ./mvnw -pl evaluation-module -am verify
