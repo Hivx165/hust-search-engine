@@ -173,6 +173,26 @@ public class QueryBuilderHelper {
             mainBuilder.add(tokenBuilder.build(), tokenOccur);
         }
 
+        // Ưu tiên mạnh các tài liệu chứa đúng cụm từ (exact phrase & near phrase)
+        if (tokens.size() >= 2) {
+            PhraseQuery.Builder exactTitlePhrase = new PhraseQuery.Builder().setSlop(0);
+            PhraseQuery.Builder exactContentPhrase = new PhraseQuery.Builder().setSlop(0);
+            PhraseQuery.Builder nearTitlePhrase = new PhraseQuery.Builder().setSlop(2);
+            PhraseQuery.Builder nearContentPhrase = new PhraseQuery.Builder().setSlop(2);
+
+            for (String token : tokens) {
+                exactTitlePhrase.add(new Term(DocumentSchema.FIELD_TITLE, token));
+                exactContentPhrase.add(new Term(DocumentSchema.FIELD_CONTENT, token));
+                nearTitlePhrase.add(new Term(DocumentSchema.FIELD_TITLE, token));
+                nearContentPhrase.add(new Term(DocumentSchema.FIELD_CONTENT, token));
+            }
+
+            mainBuilder.add(new BoostQuery(exactTitlePhrase.build(), titleBoost * 3.0f), BooleanClause.Occur.SHOULD);
+            mainBuilder.add(new BoostQuery(exactContentPhrase.build(), contentBoost * 2.5f), BooleanClause.Occur.SHOULD);
+            mainBuilder.add(new BoostQuery(nearTitlePhrase.build(), titleBoost * 1.5f), BooleanClause.Occur.SHOULD);
+            mainBuilder.add(new BoostQuery(nearContentPhrase.build(), contentBoost * 1.5f), BooleanClause.Occur.SHOULD);
+        }
+
         // Áp dụng bộ lọc subdomain nếu có
         applySubdomainFilter(mainBuilder, subdomain);
 

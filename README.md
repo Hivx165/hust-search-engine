@@ -36,7 +36,7 @@ Hệ thống tìm kiếm toàn văn (Full-text Search Engine) viết bằng **Ja
   - Giữ nguyên toàn bộ tiêu đề gốc đầy đủ và trích đoạn `snippet` sạch (160 ký tự) bằng Lucene `Highlighter` (`SimpleSpanFragmenter`).
 - **Đánh giá thực nghiệm MAP (`evaluation-module`):**
   - Chạy tự động bộ **25** câu truy vấn kiểm thử (`test_queries.json`) và đối chiếu **118** nhãn đánh giá (`ground_truth_relevance.csv`).
-  - Tính $P@k$, $AP@50$ và **MAP@50 (Mean Average Precision)** so sánh giữa Baseline (`0.5643`) và Title + Phrase Boost (`0.5710`); xuất báo cáo CSV, Markdown, HTML Dashboard và biểu đồ SVG vào thư mục `reports/`.
+  - Tính $P@k$, $AP@50$ và **MAP@50 (Mean Average Precision)** so sánh giữa Baseline (`0.5849`) và Title + Phrase Boost (`0.5881`); xuất báo cáo CSV, Markdown, HTML Dashboard và biểu đồ SVG vào thư mục `reports/`.
 - **Giao diện Web & API (`web-app-module`):**
   - Spring Boot REST API (`/api/search`, `/api/subdomains`) phục vụ ở cổng `8088`.
   - Giao diện tìm kiếm gọn nhẹ, bộ lọc **21** trường/viện/đơn vị HUST, lịch sử tìm kiếm, phân trang và chống XSS.
@@ -179,9 +179,9 @@ Mỗi tài liệu được chuẩn hóa qua [`DocumentModel.java`](lucene-core-m
 
 $$AP = \frac{1}{|R|} \sum_{k=1}^{K} \Big( P@k \times rel(k) \Big), \qquad MAP = \frac{1}{|Q|} \sum_{q=1}^{|Q|} AP(q)$$
 
-Kết quả thực nghiệm trên tập chỉ mục thực tế (**7.474** tài liệu HUST):
-- **Baseline**: `MAP@50 = 0.5643`
-- **Title + Phrase Boost**: `MAP@50 = 0.5710` (`+0.0067`)
+Kết quả thực nghiệm trên tập chỉ mục thực tế (**7.150** tài liệu HUST sau khi khử trùng `http/https` và subdomain dev):
+- **Baseline**: `MAP@50 = 0.5849`
+- **Title + Phrase Boost**: `MAP@50 = 0.5881` (`+0.0032`)
 
 Xem dashboard trực quan tại [`reports/benchmark_dashboard.html`](reports/benchmark_dashboard.html).
 
@@ -189,7 +189,7 @@ Xem dashboard trực quan tại [`reports/benchmark_dashboard.html`](reports/ben
 
 ## 5. Hướng dẫn Build, Kiểm thử & Chạy hệ thống
 
-### 5.1. Biên dịch và chạy toàn bộ Unit Tests (131 tests)
+### 5.1. Biên dịch và chạy toàn bộ Unit Tests (132 tests)
 
 Từ thư mục gốc dự án:
 

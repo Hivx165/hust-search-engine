@@ -93,6 +93,15 @@ public class BatchParser {
                     }
                 }
 
+                java.util.Set<String> httpsUrls = new java.util.HashSet<>();
+                try (PreparedStatement up = conn.prepareStatement(
+                        "SELECT url FROM crawled_pages WHERE url LIKE 'https://%'");
+                     ResultSet urs = up.executeQuery()) {
+                    while (urs.next()) {
+                        httpsUrls.add(urs.getString(1));
+                    }
+                }
+
                 String sql = "SELECT url, title, subdomain, local_path, content_type, last_scraped_at, content_hash "
                         + "FROM crawled_pages WHERE local_path IS NOT NULL";
                 try (PreparedStatement pstmt = conn.prepareStatement(sql);
@@ -101,6 +110,7 @@ public class BatchParser {
                     int count = 0;
                     int missingFiles = 0;
                     int skippedDevDuplicates = 0;
+                    int skippedHttpDuplicates = 0;
                     while (rs.next()) {
                         String url = rs.getString("url");
                         String title = rs.getString("title");
@@ -109,6 +119,12 @@ public class BatchParser {
                         String contentType = rs.getString("content_type");
                         String lastScrapedAt = rs.getString("last_scraped_at");
                         String contentHash = rs.getString("content_hash");
+
+                        if (url != null && url.startsWith("http://")
+                                && httpsUrls.contains("https://" + url.substring("http://".length()))) {
+                            skippedHttpDuplicates++;
+                            continue;
+                        }
 
                         String subLower = subdomain != null ? subdomain.trim().toLowerCase() : "";
                         boolean isDevSubdomain = subLower.contains("-dev.") || subLower.startsWith("dev.");
@@ -140,7 +156,7 @@ public class BatchParser {
                                     ? stopwordFilter.removeStopwords(processedText)
                                     : processedText;
 
-                            String safeTitle = (title != null && !title.isBlank()) ? title.trim() : url;
+                            String safeTitle = normalizeTitle(title, url);
                             String fileType = detectFileType(resolvedPath, contentType);
                             String id = sha256Hex(url);
 
@@ -162,7 +178,8 @@ public class BatchParser {
                     }
                     System.out.println("[SUCCESS] Hoàn tất! Tổng số bài viết sạch thu được: " + count
                             + " (bỏ qua " + missingFiles + " file thiếu, "
-                            + skippedDevDuplicates + " bản trùng từ subdomain dev).");
+                            + skippedDevDuplicates + " bản trùng dev, "
+                            + skippedHttpDuplicates + " bản trùng http/https).");
                 }
             }
         } catch (Exception e) {
@@ -250,6 +267,31 @@ public class BatchParser {
     private static Path resolveStorageRoot(String dbPath) {
         Path parent = Paths.get(dbPath).toAbsolutePath().normalize().getParent();
         return parent != null ? parent : Paths.get("storage").toAbsolutePath().normalize();
+    }
+
+    static String normalizeTitle(String title, String url) {
+        String candidate = (title != null) ? title.trim() : "";
+        if (!candidate.isEmpty() && !candidate.startsWith("http://") && !candidate.startsWith("https://")) {
+            return candidate;
+        }
+        String source = !candidate.isEmpty() ? candidate : (url != null ? url : "");
+        try {
+            String path = java.net.URI.create(source).getRawPath();
+            if (path != null && !path.isBlank()) {
+                String[] parts = path.split("/");
+                for (int i = parts.length - 1; i >= 0; i--) {
+                    if (!parts[i].isBlank()) {
+                        String decoded = java.net.URLDecoder.decode(parts[i], StandardCharsets.UTF_8);
+                        if (!decoded.isBlank()) {
+                            return decoded;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Fallback to raw URL
+        }
+        return source;
     }
 
     private static String detectFileType(Path path, String contentType) {

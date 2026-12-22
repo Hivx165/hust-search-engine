@@ -118,7 +118,7 @@ lucene-core-module/src/main/java/edu/hust/search/
 
 ---
 
-## 5. Bộ kiểm thử tự động (19 test cases)
+## 5. Bộ kiểm thử tự động (20 test cases)
 
 Toàn bộ unit test chạy độc lập trong bộ nhớ (`ByteBuffersDirectory`) hoặc thư mục tạm (`@TempDir`), không cần mạng hay chỉ mục sẵn có:
 
@@ -131,5 +131,5 @@ Toàn bộ unit test chạy độc lập trong bộ nhớ (`ByteBuffersDirectory
   - Xóa tài liệu theo `id`.
 - **[`QueryBuilderHelperTest`](src/test/java/edu/hust/search/query/QueryBuilderHelperTest.java) (6 tests)**:
   - Tách token & lọc stopwords, `BooleanQuery` (`MUST` / `SHOULD`), bộ lọc `subdomain` (`FILTER`), `buildAdvancedQuery` có Title Boost và xử lý truy vấn rỗng (`MatchAllDocsQuery`).
-- **[`LuceneSearchServiceTest`](src/test/java/edu/hust/search/query/LuceneSearchServiceTest.java) (7 tests)**:
-  - Tìm kiếm cơ bản, Title Boosting (khớp tiêu đề điểm BM25 cao hơn khớp nội dung), tìm kiếm nâng cao `MUST` + `SHOULD`, lọc `subdomain`, giữ nguyên tiêu đề đầy đủ & trích đoạn sạch không chứa `<mark>`, phân trang (`searchPaged`) và kiểm tra tốc độ phản hồi (< 100ms).
+- **[`LuceneSearchServiceTest`](src/test/java/edu/hust/search/query/LuceneSearchServiceTest.java) (8 tests)**:
+  - Tìm kiếm cơ bản, Title Boosting (khớp tiêu đề điểm BM25 cao hơn khớp nội dung), tìm kiếm nâng cao `MUST` + `SHOULD`, lọc `subdomain`, giữ nguyên tiêu đề đầy đủ & trích đoạn sạch không chứa `<mark>`, phân trang (`searchPaged`), bảo toàn từ ghép tiếng Việt + `PhraseQuery` boost và kiểm tra tốc độ phản hồi (< 100ms).

@@ -39,11 +39,15 @@ class QueryBuilderHelperTest {
         assertThat(query).isInstanceOf(BooleanQuery.class);
         BooleanQuery bq = (BooleanQuery) query;
 
-        // Có 2 token ("học", "bổng"), mỗi token phải có Occur.MUST
-        assertThat(bq.clauses()).isNotEmpty();
-        for (BooleanClause clause : bq.clauses()) {
-            assertThat(clause.getOccur()).isEqualTo(BooleanClause.Occur.MUST);
-        }
+        // Có 2 token ("học", "bổng"), mỗi token phải có Occur.MUST (kèm các nhánh SHOULD cho PhraseQuery boost)
+        long mustCount = bq.clauses().stream()
+                .filter(c -> c.getOccur() == BooleanClause.Occur.MUST)
+                .count();
+        long shouldPhraseCount = bq.clauses().stream()
+                .filter(c -> c.getOccur() == BooleanClause.Occur.SHOULD && c.getQuery().toString().contains("\"học bổng\""))
+                .count();
+        assertThat(mustCount).isEqualTo(2);
+        assertThat(shouldPhraseCount).isGreaterThanOrEqualTo(2);
     }
 
     @Test

@@ -192,4 +192,37 @@ class LuceneSearchServiceTest {
         SearchResponseDTO response = searchService.searchPaged("đồ án tốt nghiệp", null, 1, 10);
         assertThat(response.getExecutionTimeMs()).isLessThan(100L);
     }
+
+    @Test
+    @DisplayName("Kiểm tra bảo toàn từ ghép tiếng Việt (quá trình) và ưu tiên khớp cụm từ")
+    void testVietnameseCompoundPhrasePreservedAndBoosted() throws Exception {
+        try (Directory phraseDir = new ByteBuffersDirectory();
+             VietnameseLuceneAnalyzer localAnalyzer = new VietnameseLuceneAnalyzer()) {
+            try (IndexWriter writer = new IndexWriter(phraseDir, new IndexWriterConfig(localAnalyzer))) {
+                writer.addDocument(DocumentSchema.toLuceneDocument(new DocumentModel(
+                        "noise",
+                        "https://scls.hust.edu.vn/diem-tin",
+                        "Điểm tin",
+                        "scls.hust.edu.vn",
+                        "Cập nhật chương trình đào tạo và điểm chuẩn các năm.",
+                        "HTML",
+                        "2026-10-24T18:00:00Z",
+                        "h_noise")));
+                writer.addDocument(DocumentSchema.toLuceneDocument(new DocumentModel(
+                        "exact",
+                        "https://ctt.hust.edu.vn/quy-che-diem-qua-trinh",
+                        "Quy định đánh giá học phần",
+                        "ctt.hust.edu.vn",
+                        "Điểm học phần gồm hai thành phần là điểm quá trình và điểm cuối kỳ.",
+                        "HTML",
+                        "2026-10-24T18:01:00Z",
+                        "h_exact")));
+            }
+            try (LuceneSearchService localService = new LuceneSearchService(phraseDir, false, localAnalyzer)) {
+                List<SearchResultDTO> results = localService.search("điểm quá trình", 5);
+                assertThat(results).hasSize(1);
+                assertThat(results.get(0).getId()).isEqualTo("exact");
+            }
+        }
+    }
 }

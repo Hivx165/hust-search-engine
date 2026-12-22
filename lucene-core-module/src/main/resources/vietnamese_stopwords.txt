@@ -1,5 +1,6 @@
 # Vietnamese Stop Words List for HUST Search Engine
-# Lucene Core Module - Member 3
+# Keep only pure function words; avoid stripping syllables used in Vietnamese compound terms
+# (e.g. "quá" in "quá trình", "sau" in "sau đại học", "tự" in "tự động hóa", "việc" in "việc làm", "chỉ" in "chỉ tiêu").
 và
 của
 là
@@ -16,54 +17,26 @@ trong
 đang
 sẽ
 về
-từ
 do
 bởi
 nếu
 nhưng
 hoặc
-hay
 vì
 nên
-ra
-vào
-lên
-xuống
-một
 này
 đó
 kia
 đây
 rồi
 cũng
-chỉ
 rất
-quá
-nhiều
-ít
 như
 vậy
-theo
-qua
-sau
-trước
 khi
 lúc
-nơi
-việc
-người
 để
-giữa
-tự
-mình
-lại
 đều
-hơn
-thế
-gì
-ai
-sao
-nào
 bao_giờ
 bao_lâu
 chúng_tôi
