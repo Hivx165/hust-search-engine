@@ -6,11 +6,16 @@ import java.nio.file.Paths;
 public class MainIndexer {
 
     public static void main(String[] args) {
-        Path jsonFilePath = Paths.get("storage", "json_data", "parsed_documents.json");
+        Path jsonFilePath = args.length >= 1
+                ? Paths.get(args[0])
+                : Paths.get("storage", "json_data", "parsed_documents.json");
+        Path indexDir = args.length >= 2
+                ? Paths.get(args[1])
+                : Paths.get("storage", "lucene_index");
 
-        try (LuceneIndexManager indexManager = new LuceneIndexManager()) {
+        try (LuceneIndexManager indexManager = new LuceneIndexManager(indexDir)) {
 
-            System.out.println("[1/3] Đang nạp dữ liệu từ file JSON: " + jsonFilePath.getFileName());
+            System.out.println("[1/3] Đang nạp dữ liệu từ file JSON: " + jsonFilePath.toAbsolutePath());
 
             int indexedCount = indexManager.importFromJsonFile(jsonFilePath);
 

@@ -34,7 +34,7 @@ Hệ thống tìm kiếm toàn văn (Full-text Search Engine) viết bằng **Ja
   - Xếp hạng **BM25** (`BM25Similarity`) kết hợp trọng số **Title Boosting** ($Boost_{title} = 2.0$, $Boost_{content} = 1.0$).
   - Tích hợp **Lucene Highlighter** bọc thẻ `<mark>...</mark>` cho cả tiêu đề và đoạn trích (`snippet`, 160 ký tự).
 - **Đánh giá thực nghiệm MAP (`evaluation-module`):**
-  - Chạy tự động bộ câu truy vấn kiểm thử ($|Q| \sim 3$) và đối chiếu `ground_truth_relevance.csv`.
+  - Chạy tự động bộ câu truy vấn kiểm thử ($|Q| = 25$) và đối chiếu `ground_truth_relevance.csv`.
   - Tính $P@k$, $AP$ và **MAP (Mean Average Precision)** so sánh giữa Baseline và Title-Boosted Ranking; xuất báo cáo CSV, Markdown, HTML và biểu đồ SVG.
 - **Giao diện Web & API (`web-app-module`):**
   - Spring Boot REST API (`/api/search`, `/api/subdomains`) phục vụ ở cổng `8088`.

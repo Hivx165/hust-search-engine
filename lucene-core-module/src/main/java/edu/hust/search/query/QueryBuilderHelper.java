@@ -97,7 +97,7 @@ public class QueryBuilderHelper {
             }
         }
 
-        // 2. SHOULD clause (Nếu có sẽ cộng điểm, ưu tiên Title)
+        // 2. SHOULD clause (Nếu có sẽ cộng điểm, ưu tiên Title & khớp cụm từ)
         if (shouldKeyword != null && !shouldKeyword.isBlank()) {
             List<String> shouldTokens = analyzeTokens(shouldKeyword, DocumentSchema.FIELD_CONTENT);
             for (String token : shouldTokens) {
@@ -107,6 +107,16 @@ public class QueryBuilderHelper {
                         contentBoost);
                 mainBuilder.add(shouldTitle, BooleanClause.Occur.SHOULD);
                 mainBuilder.add(shouldContent, BooleanClause.Occur.SHOULD);
+            }
+            if (shouldTokens.size() >= 2) {
+                PhraseQuery.Builder titlePhrase = new PhraseQuery.Builder().setSlop(1);
+                PhraseQuery.Builder contentPhrase = new PhraseQuery.Builder().setSlop(2);
+                for (String token : shouldTokens) {
+                    titlePhrase.add(new Term(DocumentSchema.FIELD_TITLE, token));
+                    contentPhrase.add(new Term(DocumentSchema.FIELD_CONTENT, token));
+                }
+                mainBuilder.add(new BoostQuery(titlePhrase.build(), titleBoost * 1.5f), BooleanClause.Occur.SHOULD);
+                mainBuilder.add(new BoostQuery(contentPhrase.build(), contentBoost * 1.5f), BooleanClause.Occur.SHOULD);
             }
         }
 

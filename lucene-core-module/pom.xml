@@ -11,10 +11,6 @@
     <artifactId>lucene-core-module</artifactId>
     <name>HUST Search Engine - Lucene Core Module</name>
 
-    <properties>
-        <lucene.version>9.12.0</lucene.version>
-    </properties>
-
     <dependencies>
         <!-- Apache Lucene Core -->
         <dependency>

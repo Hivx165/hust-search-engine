@@ -1,4 +1,3 @@
-
 package edu.hust.parser;
 
 import org.jsoup.Jsoup;
@@ -15,11 +14,16 @@ public class HtmlContentCleaner {
         // Chuyển HTML thành Document
         Document doc = Jsoup.parse(html);
 
-        // Loại bỏ các thành phần không cần thiết
+        // Loại bỏ các thành phần không cần thiết và nhiễu điều hướng (WordPress/portal)
         doc.select(
-            "script, style, nav, header, footer, " +
-            "aside, iframe, noscript"
+            "script, style, nav, header, footer, aside, iframe, noscript, " +
+            ".skip-link, .screen-reader-text, .breadcrumb, .breadcrumbs, #breadcrumbs, " +
+            ".bread-crumb, .nav-links, .site-navigation"
         ).remove();
+
+        if (doc.body() == null) {
+            return "";
+        }
 
         // Lấy văn bản thuần
         return doc.body().text().trim();

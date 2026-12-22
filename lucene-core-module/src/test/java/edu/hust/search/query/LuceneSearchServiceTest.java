@@ -145,8 +145,8 @@ class LuceneSearchServiceTest {
     }
 
     @Test
-    @DisplayName("Kiểm tra Lucene Highlighter: Bôi đậm thẻ <mark> trong Title và Snippet")
-    void testHighlightingInTitleAndSnippet() throws Exception {
+    @DisplayName("Kiểm tra tiêu đề đầy đủ và đoạn trích sạch không chứa thẻ highlight")
+    void testFullTitleAndCleanSnippet() throws Exception {
         List<SearchResultDTO> results = searchService.search("học bổng", 5);
 
         assertThat(results).isNotEmpty();
@@ -155,11 +155,18 @@ class LuceneSearchServiceTest {
                 .findFirst()
                 .orElseThrow();
 
-        // Title phải có highlight <mark>...</mark>
-        assertThat(doc1.getTitle()).contains("<mark>").contains("</mark>");
+        // Title giữ nguyên đầy đủ, không cắt và không chèn <mark>
+        assertThat(doc1.getTitle())
+                .isEqualTo("Thông báo xét cấp học bổng khuyến khích kỳ 2")
+                .doesNotContain("<mark>")
+                .doesNotContain("</mark>");
 
-        // Snippet phải có highlight <mark>...</mark>
-        assertThat(doc1.getSnippet()).contains("<mark>").contains("</mark>");
+        // Snippet có nội dung liên quan, không chèn <mark>
+        assertThat(doc1.getSnippet())
+                .isNotBlank()
+                .contains("học bổng")
+                .doesNotContain("<mark>")
+                .doesNotContain("</mark>");
     }
 
     @Test

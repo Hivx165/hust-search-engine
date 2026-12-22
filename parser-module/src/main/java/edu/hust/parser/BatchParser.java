@@ -82,6 +82,17 @@ public class BatchParser {
 
             String jdbcUrl = "jdbc:sqlite:" + dbPath;
             try (Connection conn = DriverManager.getConnection(jdbcUrl)) {
+                java.util.Set<String> productionContentHashes = new java.util.HashSet<>();
+                String prodHashSql = "SELECT DISTINCT content_hash FROM crawled_pages "
+                        + "WHERE content_hash IS NOT NULL AND content_hash <> '' "
+                        + "AND lower(subdomain) NOT LIKE '%-dev.%' AND lower(subdomain) NOT LIKE 'dev.%'";
+                try (PreparedStatement hp = conn.prepareStatement(prodHashSql);
+                     ResultSet hrs = hp.executeQuery()) {
+                    while (hrs.next()) {
+                        productionContentHashes.add(hrs.getString(1));
+                    }
+                }
+
                 String sql = "SELECT url, title, subdomain, local_path, content_type, last_scraped_at, content_hash "
                         + "FROM crawled_pages WHERE local_path IS NOT NULL";
                 try (PreparedStatement pstmt = conn.prepareStatement(sql);
@@ -89,6 +100,7 @@ public class BatchParser {
 
                     int count = 0;
                     int missingFiles = 0;
+                    int skippedDevDuplicates = 0;
                     while (rs.next()) {
                         String url = rs.getString("url");
                         String title = rs.getString("title");
@@ -97,6 +109,13 @@ public class BatchParser {
                         String contentType = rs.getString("content_type");
                         String lastScrapedAt = rs.getString("last_scraped_at");
                         String contentHash = rs.getString("content_hash");
+
+                        String subLower = subdomain != null ? subdomain.trim().toLowerCase() : "";
+                        boolean isDevSubdomain = subLower.contains("-dev.") || subLower.startsWith("dev.");
+                        if (isDevSubdomain && contentHash != null && productionContentHashes.contains(contentHash)) {
+                            skippedDevDuplicates++;
+                            continue;
+                        }
 
                         Path resolvedPath = resolveLocalPath(localPath, storageRoot);
                         if (resolvedPath == null || !Files.isRegularFile(resolvedPath)) {
@@ -142,7 +161,8 @@ public class BatchParser {
                         }
                     }
                     System.out.println("[SUCCESS] Hoàn tất! Tổng số bài viết sạch thu được: " + count
-                            + " (bỏ qua " + missingFiles + " bản ghi không tìm thấy file cục bộ).");
+                            + " (bỏ qua " + missingFiles + " file thiếu, "
+                            + skippedDevDuplicates + " bản trùng từ subdomain dev).");
                 }
             }
         } catch (Exception e) {
@@ -300,7 +320,7 @@ public class BatchParser {
 
             // Phân nhánh dựa theo định dạng file
             if (name.endsWith(".html") || name.endsWith(".htm")) {
-                String html = Files.readString(path, StandardCharsets.UTF_8);
+                String html = readHtmlWithFallback(path);
                 return HtmlContentCleaner.cleanHtml(html);
 
             } else if (name.endsWith(".pdf") || name.endsWith(".docx") || name.endsWith(".doc")) {
@@ -312,6 +332,14 @@ public class BatchParser {
             System.err.println("[ERROR] Lỗi khi trích xuất file: " + path + " (" + e.getMessage() + ")");
         }
         return null;
+    }
+
+    private static String readHtmlWithFallback(Path path) throws IOException {
+        try {
+            return Files.readString(path, StandardCharsets.UTF_8);
+        } catch (java.nio.charset.MalformedInputException e) {
+            return Files.readString(path, StandardCharsets.ISO_8859_1);
+        }
     }
 
     // Hàm Main để chạy pipeline parse và xuất JSON cho MainIndexer

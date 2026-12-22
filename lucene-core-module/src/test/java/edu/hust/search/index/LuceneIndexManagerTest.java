@@ -122,7 +122,7 @@ class LuceneIndexManagerTest {
                 IndexSearcher searcher = new IndexSearcher(reader);
                 TopDocs hits = searcher.search(new org.apache.lucene.search.TermQuery(new org.apache.lucene.index.Term("id", targetDoc.getId())), 1);
                 assertEquals(1, hits.totalHits.value);
-                var storedDoc = searcher.doc(hits.scoreDocs[0].doc);
+                var storedDoc = searcher.storedFields().document(hits.scoreDocs[0].doc);
                 assertEquals("TIÊU ĐỀ ĐÃ ĐƯỢC CẬP NHẬT CHO SINH VIÊN K64", storedDoc.get(DocumentSchema.FIELD_TITLE));
                 assertEquals("new_hash_9999", storedDoc.get(DocumentSchema.FIELD_CONTENT_HASH));
             }
@@ -175,9 +175,9 @@ class LuceneIndexManagerTest {
                 assertEquals(3, sortedHits.totalHits.value);
 
                 // Most recent document (doc3 - t3) must be first
-                assertEquals("doc3", searcher.doc(sortedHits.scoreDocs[0].doc).get(DocumentSchema.FIELD_ID));
-                assertEquals("doc2", searcher.doc(sortedHits.scoreDocs[1].doc).get(DocumentSchema.FIELD_ID));
-                assertEquals("doc1", searcher.doc(sortedHits.scoreDocs[2].doc).get(DocumentSchema.FIELD_ID));
+                assertEquals("doc3", searcher.storedFields().document(sortedHits.scoreDocs[0].doc).get(DocumentSchema.FIELD_ID));
+                assertEquals("doc2", searcher.storedFields().document(sortedHits.scoreDocs[1].doc).get(DocumentSchema.FIELD_ID));
+                assertEquals("doc1", searcher.storedFields().document(sortedHits.scoreDocs[2].doc).get(DocumentSchema.FIELD_ID));
             }
         }
     }

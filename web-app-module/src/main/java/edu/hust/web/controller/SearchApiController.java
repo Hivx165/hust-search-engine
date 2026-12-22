@@ -27,13 +27,14 @@ public class SearchApiController {
         SearchResponseDTO searchResponse = searchService.search(keyword, subdomain, page, size);
 
         long processingTimeMs = System.currentTimeMillis() - startTime;
-
-        int calculatedTotalPages = (int) Math.ceil((double) searchResponse.getTotalHits() / size);
+        int validPage = searchResponse.getPage();
+        int validSize = Math.max(1, searchResponse.getPageSize());
+        int calculatedTotalPages = (int) Math.ceil((double) searchResponse.getTotalHits() / validSize);
 
         return new SearchResponse(
                 keyword,
                 (int) searchResponse.getTotalHits(),
-                page,
+                validPage,
                 calculatedTotalPages,
                 processingTimeMs,
                 searchResponse.getResults());

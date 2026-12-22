@@ -142,16 +142,17 @@ public class LuceneSearchService implements Closeable {
         return searchPaged(queryText, subdomain, page, pageSize, true);
     }
 
+    private static final int MAX_TOP_K = 10_000;
+
     public SearchResponseDTO searchPaged(String queryText, String subdomain, int page, int pageSize,
             boolean matchAllTerms) throws Exception {
         long startTime = System.currentTimeMillis();
         int validPage = Math.max(1, page);
         int validPageSize = Math.max(1, pageSize);
-        int topK = validPage * validPageSize;
+        long requestedTopK = (long) validPage * validPageSize;
+        int topK = (int) Math.min(requestedTopK, MAX_TOP_K);
 
-        if (searcher == null) {
-            refreshReader();
-        }
+        refreshReader();
         if (searcher == null) {
             return new SearchResponseDTO(queryText, 0L, validPage, validPageSize,
                     System.currentTimeMillis() - startTime, Collections.emptyList());
@@ -182,30 +183,28 @@ public class LuceneSearchService implements Closeable {
         if (topK <= 0) {
             return Collections.emptyList();
         }
-        if (searcher == null) {
-            refreshReader();
-        }
+        refreshReader();
         if (searcher == null) {
             return Collections.emptyList();
         }
-        TopDocs topDocs = searcher.search(query, topK);
+        int safeTopK = Math.min(topK, MAX_TOP_K);
+        TopDocs topDocs = searcher.search(query, safeTopK);
         return buildResults(query, topDocs.scoreDocs);
     }
 
     /**
-     * Chuyển đổi ScoreDoc thành SearchResultDTO và bôi đậm từ khóa bằng Lucene
-     * Highlighter.
+     * Chuyển đổi ScoreDoc thành SearchResultDTO và trích đoạn liên quan.
      */
     private List<SearchResultDTO> buildResults(Query query, ScoreDoc[] scoreDocs) throws Exception {
         List<SearchResultDTO> results = new ArrayList<>(scoreDocs.length);
 
-        SimpleHTMLFormatter formatter = new SimpleHTMLFormatter(HIGHLIGHT_PRE_TAG, HIGHLIGHT_POST_TAG);
+        SimpleHTMLFormatter formatter = new SimpleHTMLFormatter("", "");
         QueryScorer scorer = new QueryScorer(query);
         Highlighter highlighter = new Highlighter(formatter, scorer);
         highlighter.setTextFragmenter(new SimpleSpanFragmenter(scorer, DEFAULT_MAX_FRAGMENT_SIZE));
 
         for (ScoreDoc scoreDoc : scoreDocs) {
-            Document doc = searcher.doc(scoreDoc.doc);
+            Document doc = searcher.storedFields().document(scoreDoc.doc);
             String title = doc.get(DocumentSchema.FIELD_TITLE);
             String content = doc.get(DocumentSchema.FIELD_CONTENT);
             String url = doc.get(DocumentSchema.FIELD_URL);
@@ -217,7 +216,7 @@ public class LuceneSearchService implements Closeable {
                     : 0L;
             long crawledDate = crawledDateNum != null ? crawledDateNum.longValue() : 0L;
 
-            // Highlight cho Content
+            // Trích đoạn nội dung liên quan nhất (không chèn thẻ highlight)
             String snippet = null;
             if (content != null && !content.isBlank()) {
                 try {
@@ -226,29 +225,20 @@ public class LuceneSearchService implements Closeable {
                 }
                 if (snippet == null || snippet.isBlank()) {
                     snippet = createFallbackSnippet(content, DEFAULT_MAX_FRAGMENT_SIZE);
+                } else {
+                    snippet = snippet.trim();
                 }
             } else {
                 snippet = "";
             }
 
-            // Highlight cho Title
-            String highlightedTitle = null;
-            if (title != null && !title.isBlank()) {
-                try {
-                    highlightedTitle = highlighter.getBestFragment(analyzer, DocumentSchema.FIELD_TITLE, title);
-                } catch (Exception ignored) {
-                }
-                if (highlightedTitle == null || highlightedTitle.isBlank()) {
-                    highlightedTitle = title;
-                }
-            } else {
-                highlightedTitle = "";
-            }
+            // Giữ nguyên toàn bộ tiêu đề gốc để không bị cắt xén
+            String fullTitle = (title != null) ? title.trim() : "";
 
             SearchResultDTO dto = SearchResultDTO.builder()
                     .id(id)
                     .url(url)
-                    .title(highlightedTitle)
+                    .title(fullTitle)
                     .snippet(snippet)
                     .score(scoreDoc.score)
                     .subdomain(subdomain)
