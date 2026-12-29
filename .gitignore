@@ -17,5 +17,6 @@ storage/**/*.db-journal
 storage/**/*.db-wal
 storage/**/*.db-shm
 storage/lucene_index/
+storage/dev_lucene_index/
 storage/json_data/
 .github

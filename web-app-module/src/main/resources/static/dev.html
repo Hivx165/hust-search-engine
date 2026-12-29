@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Finder Dev Tool — Kiểm thử Chỉ mục & Tìm kiếm JSON</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #b91c1c;
+        --primary-hover: #991b1b;
+        --primary-soft: rgba(185, 28, 28, 0.08);
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --text: #1f2937;
+        --muted: #64748b;
+        --border: #e5e7eb;
+        --link: #1d4ed8;
+        --mark-bg: #fef3c7;
+        --ok-bg: #ecfdf5;
+        --ok-text: #047857;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        min-height: 100vh;
+      }
+
+      .topbar {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+      }
+
+      .topbar-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-name {
+        font-size: 22px;
+        font-weight: 800;
+        color: var(--primary);
+        letter-spacing: -0.02em;
+        text-decoration: none;
+      }
+
+      .dev-badge {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+
+      .back-link {
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--muted);
+        text-decoration: none;
+        padding: 6px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+
+      .back-link:hover {
+        color: var(--text);
+        border-color: #cbd5e1;
+      }
+
+      .container {
+        max-width: 960px;
+        margin: 28px auto 60px;
+        padding: 0 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+      }
+
+      .card-title {
+        font-size: 17px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+
+      .card-subtitle {
+        font-size: 13.5px;
+        color: var(--muted);
+        margin-bottom: 18px;
+      }
+
+      .mode-tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .mode-tab {
+        padding: 7px 14px;
+        font-size: 13.5px;
+        font-weight: 500;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .mode-tab.active {
+        background: var(--primary-soft);
+        color: var(--primary);
+        border-color: rgba(185, 28, 28, 0.3);
+        font-weight: 600;
+      }
+
+      .input-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .text-input,
+      .file-input {
+        flex: 1;
+        min-width: 240px;
+        height: 42px;
+        padding: 0 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 14px;
+        color: var(--text);
+        background: var(--surface);
+      }
+
+      .file-input {
+        padding: 8px 12px;
+      }
+
+      .text-input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+      }
+
+      .btn-primary {
+        height: 42px;
+        padding: 0 20px;
+        border: none;
+        border-radius: 8px;
+        background: var(--primary);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+
+      .btn-primary:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .status-banner {
+        margin-top: 14px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        display: none;
+      }
+
+      .status-banner.show { display: block; }
+      .status-banner.info { background: #eff6ff; color: #1d4ed8; }
+      .status-banner.ok { background: var(--ok-bg); color: var(--ok-text); }
+      .status-banner.err { background: var(--primary-soft); color: var(--primary); }
+
+      .stats-grid {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .stat-box {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .stat-value {
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .stat-sub {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      .search-summary {
+        margin-top: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+        font-size: 13.5px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .results-list {
+        margin-top: 16px;
+      }
+
+      .result-item {
+        padding-bottom: 18px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid #f1f5f9;
+      }
+
+      .result-item:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+      }
+
+      .result-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .result-url {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .score-pill {
+        flex-shrink: 0;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+
+      .result-title {
+        display: inline-block;
+        font-size: 17.5px;
+        font-weight: 600;
+        color: var(--link);
+        text-decoration: none;
+        margin-bottom: 5px;
+      }
+
+      .result-title:hover { text-decoration: underline; }
+
+      .result-snippet {
+        font-size: 14px;
+        color: #374151;
+        line-height: 1.58;
+      }
+
+      mark {
+        background: var(--mark-bg);
+        color: var(--text);
+        font-weight: 600;
+        padding: 0 2px;
+        border-radius: 3px;
+      }
+
+      .result-title mark {
+        background: transparent;
+        color: inherit;
+        font-weight: 700;
+        padding: 0;
+      }
+
+      .pagination {
+        margin-top: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .page-btn {
+        min-width: 34px;
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 13.5px;
+        cursor: pointer;
+      }
+
+      .page-btn.active {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+        font-weight: 600;
+      }
+
+      .page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+      @media (max-width: 720px) {
+        .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-brand">
+        <a href="/" class="brand-name">Finder</a>
+        <span class="dev-badge">Dev Tool · Benchmark JSON</span>
+      </div>
+      <a href="/" class="back-link">← Về trang tìm kiếm chính</a>
+    </header>
+
+    <main class="container">
+      <!-- KHỐI 1: NẠP FILE JSON & LẬP CHỈ MỤC -->
+      <section class="card">
+        <h1 class="card-title">1. Nạp dữ liệu JSON &amp; Lập chỉ mục Lucene (độc lập)</h1>
+        <p class="card-subtitle">
+          Hỗ trợ file JSON Array 4 trường (<code>url</code>, <code>title</code>, <code>content</code>, <code>desc</code>)
+          hoặc JSON Lines. Dữ liệu được ghi vào chỉ mục riêng (<code>storage/dev_lucene_index</code>), không ảnh hưởng dữ liệu chính.
+        </p>
+
+        <div id="uploadPane" class="input-row">
+          <input type="file" id="jsonFileInput" class="file-input" accept=".json,.jsonl" />
+          <button type="button" id="uploadIndexBtn" class="btn-primary">Lập chỉ mục</button>
+        </div>
+
+        <div id="indexBanner" class="status-banner"></div>
+
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-box">
+            <div class="stat-label">Số bản ghi đã lập chỉ mục</div>
+            <div class="stat-value" id="statDocs">—</div>
+            <div class="stat-sub" id="statSource">Chưa nạp dữ liệu</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Thời gian lập chỉ mục</div>
+            <div class="stat-value" id="statTime">—</div>
+            <div class="stat-sub" id="statTimeSec">Đo từ lúc đọc đến commit</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Tốc độ lập chỉ mục</div>
+            <div class="stat-value" id="statThroughput">—</div>
+            <div class="stat-sub">bản ghi / giây</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Dung lượng chỉ mục</div>
+            <div class="stat-value" id="statSize">—</div>
+            <div class="stat-sub" id="statSkipped">Bỏ qua: 0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- KHỐI 2: TÌM KIẾM TRÊN BỘ CHỈ MỤC VỪA TẠO -->
+      <section class="card">
+        <h2 class="card-title">2. Tìm kiếm trực tiếp trên bộ chỉ mục vừa nạp</h2>
+        <p class="card-subtitle">
+          Truy vấn BM25 trực tiếp trên <code>storage/dev_lucene_index</code> và đo thời gian phản hồi thực tế.
+        </p>
+
+        <div class="input-row">
+          <input
+            type="text"
+            id="devSearchInput"
+            class="text-input"
+            placeholder="Nhập từ khóa để tìm trên bộ dữ liệu vừa nạp..."
+            autocomplete="off"
+          />
+          <button type="button" id="devSearchBtn" class="btn-primary">Tìm kiếm</button>
+        </div>
+
+        <div id="devSearchSummary" class="search-summary" style="display: none;"></div>
+        <div id="devResultsList" class="results-list"></div>
+        <div id="devPagination" class="pagination"></div>
+      </section>
+    </main>
+
+    <script>
+      const jsonFileInput = document.getElementById("jsonFileInput");
+      const uploadIndexBtn = document.getElementById("uploadIndexBtn");
+      const indexBanner = document.getElementById("indexBanner");
+
+      const statDocs = document.getElementById("statDocs");
+      const statSource = document.getElementById("statSource");
+      const statTime = document.getElementById("statTime");
+      const statTimeSec = document.getElementById("statTimeSec");
+      const statThroughput = document.getElementById("statThroughput");
+      const statSize = document.getElementById("statSize");
+      const statSkipped = document.getElementById("statSkipped");
+
+      const devSearchInput = document.getElementById("devSearchInput");
+      const devSearchBtn = document.getElementById("devSearchBtn");
+      const devSearchSummary = document.getElementById("devSearchSummary");
+      const devResultsList = document.getElementById("devResultsList");
+      const devPagination = document.getElementById("devPagination");
+
+      let currentQuery = "";
+
+      function showBanner(type, text) {
+        indexBanner.className = `status-banner show ${type}`;
+        indexBanner.textContent = text;
+      }
+
+      function renderStats(stats) {
+        if (!stats || !stats.ready) return;
+        statDocs.textContent = Number(stats.indexedDocs || 0).toLocaleString("vi-VN");
+        statSource.textContent = `Nguồn: ${stats.sourceName || "JSON"}`;
+        const ms = Number(stats.indexingTimeMs || 0);
+        statTime.textContent = `${ms.toLocaleString("vi-VN")} ms`;
+        statTimeSec.textContent = `(${(ms / 1000).toFixed(2)} giây)`;
+        const docsPerSec = ms > 0 ? Math.round((stats.indexedDocs * 1000) / ms) : stats.indexedDocs;
+        statThroughput.textContent = docsPerSec.toLocaleString("vi-VN");
+        const mb = (Number(stats.indexSizeBytes || 0) / (1024 * 1024)).toFixed(2);
+        statSize.textContent = `${mb} MB`;
+        statSkipped.textContent = `Bỏ qua: ${stats.skippedDocs || 0}`;
+      }
+
+      async function loadStatus() {
+        try {
+          const res = await fetch("/api/dev/status");
+          if (res.ok) {
+            const data = await res.json();
+            if (data.ready) {
+              renderStats(data);
+              showBanner("ok", `Bộ chỉ mục Dev đã sẵn sàng (${data.indexedDocs.toLocaleString("vi-VN")} bản ghi từ ${data.sourceName}).`);
+            }
+          }
+        } catch (_) {}
+      }
+
+      uploadIndexBtn.addEventListener("click", async () => {
+        const file = jsonFileInput.files && jsonFileInput.files[0];
+        if (!file) {
+          showBanner("err", "Vui lòng chọn một file .json trước khi lập chỉ mục.");
+          return;
+        }
+        uploadIndexBtn.disabled = true;
+        showBanner("info", `Đang tải lên và lập chỉ mục "${file.name}"... Vui lòng chờ.`);
+        try {
+          const form = new FormData();
+          form.append("file", file);
+          const res = await fetch("/api/dev/index/upload", { method: "POST", body: form });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+          renderStats(data);
+          showBanner("ok", `Lập chỉ mục thành công ${data.indexedDocs.toLocaleString("vi-VN")} bản ghi trong ${data.indexingTimeMs.toLocaleString("vi-VN")} ms (${(data.indexingTimeMs / 1000).toFixed(2)} giây)!`);
+        } catch (e) {
+          showBanner("err", e.message || "Lỗi lập chỉ mục.");
+        } finally {
+          uploadIndexBtn.disabled = false;
+        }
+      });
+
+      devSearchBtn.addEventListener("click", () => runDevSearch(1));
+      devSearchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runDevSearch(1);
+        }
+      });
+
+      async function runDevSearch(page) {
+        const keyword = devSearchInput.value.trim();
+        if (!keyword) return;
+        currentQuery = keyword;
+        devResultsList.innerHTML = `<p style="color: var(--muted); font-size: 14px;">Đang tìm kiếm...</p>`;
+        devPagination.innerHTML = "";
+        try {
+          const res = await fetch(`/api/dev/search?keyword=${encodeURIComponent(keyword)}&page=${page}&size=10`);
+          const data = await res.json();
+          devSearchSummary.style.display = "flex";
+          devSearchSummary.innerHTML = `
+            <span>Tìm thấy <strong>${Number(data.totalResults || 0).toLocaleString("vi-VN")}</strong> kết quả cho <strong>“${escapeHtml(keyword)}”</strong></span>
+            <span>Thời gian tìm kiếm: <strong>${data.processingTimeMs} ms</strong> (${(data.processingTimeMs / 1000).toFixed(3)} giây)</span>
+          `;
+
+          const docs = Array.isArray(data.results) ? data.results : [];
+          if (docs.length === 0) {
+            devResultsList.innerHTML = `<p style="color: var(--muted); font-size: 14px;">Không tìm thấy kết quả nào (hãy đảm bảo bạn đã lập chỉ mục JSON ở bước 1).</p>`;
+            return;
+          }
+
+          devResultsList.innerHTML = docs
+            .map((doc) => {
+              const safeUrl = escapeAttr(doc.url || "#");
+              const scoreText = typeof doc.score === "number" ? doc.score.toFixed(2) : "—";
+              return `
+                <article class="result-item">
+                  <div class="result-top">
+                    <span class="result-url">${escapeHtml(doc.url || "")}</span>
+                    <span class="score-pill">BM25: ${scoreText}</span>
+                  </div>
+                  <a class="result-title" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${renderHighlighted(doc.title || doc.url || "")}</a>
+                  <p class="result-snippet">${renderHighlighted(doc.snippet || "")}</p>
+                </article>
+              `;
+            })
+            .join("");
+
+          renderDevPagination(data);
+        } catch (e) {
+          devResultsList.innerHTML = `<p style="color: var(--primary); font-size: 14px;">Lỗi tìm kiếm: ${escapeHtml(e.message)}</p>`;
+        }
+      }
+
+      function renderDevPagination(data) {
+        devPagination.innerHTML = "";
+        const totalPages = Number(data.totalPages || 0);
+        const currentPage = Number(data.currentPage || 1);
+        if (totalPages <= 1) return;
+
+        const prev = document.createElement("button");
+        prev.className = "page-btn";
+        prev.textContent = "‹ Trước";
+        prev.disabled = currentPage <= 1;
+        prev.onclick = () => runDevSearch(currentPage - 1);
+        devPagination.appendChild(prev);
+
+        const start = Math.max(1, currentPage - 3);
+        const end = Math.min(totalPages, start + 6);
+        for (let i = start; i <= end; i++) {
+          const btn = document.createElement("button");
+          btn.className = `page-btn ${i === currentPage ? "active" : ""}`;
+          btn.textContent = String(i);
+          btn.onclick = () => runDevSearch(i);
+          devPagination.appendChild(btn);
+        }
+
+        const next = document.createElement("button");
+        next.className = "page-btn";
+        next.textContent = "Tiếp ›";
+        next.disabled = currentPage >= totalPages;
+        next.onclick = () => runDevSearch(currentPage + 1);
+        devPagination.appendChild(next);
+      }
+
+      function escapeHtml(val) {
+        return String(val)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderHighlighted(val) {
+        return escapeHtml(val || "")
+          .replace(/&lt;mark&gt;/g, "<mark>")
+          .replace(/&lt;\/mark&gt;/g, "</mark>");
+      }
+
+      function escapeAttr(val) {
+        const s = String(val).trim();
+        return /^https?:\/\//i.test(s) ? escapeHtml(s) : "#";
+      }
+
+      loadStatus();
+    </script>
+  </body>
+</html>
