@@ -7,57 +7,59 @@
   /* Design System — Light Mode */
   --primary: #b91c1c;
   --primary-hover: #991b1b;
-  --primary-soft: rgba(185, 28, 28, 0.08);
-  --primary-ring: rgba(185, 28, 28, 0.16);
+  --primary-soft: rgba(185, 28, 28, 0.07);
+  --primary-ring: rgba(185, 28, 28, 0.14);
   --bg: #ffffff;
   --bg-secondary: #f8fafc;
   --bg-hover: #f1f5f9;
-  --bg-header: rgba(255, 255, 255, 0.94);
+  --bg-header: rgba(255, 255, 255, 0.95);
   --surface: #ffffff;
   --text-primary: #1f2937;
   --text-secondary: #64748b;
   --text-body: #374151;
   --border: #e5e7eb;
   --border-strong: #d1d5db;
+  --divider: #f1f5f9;
   --link: #1d4ed8;
-  --link-visited: #6d28d9;
+  --link-hover: #1e40af;
   --highlight-bg: #fef3c7;
   --highlight-text: #1f2937;
 
   /* Shadows & Layout Scale */
-  --shadow-search: 0 1px 4px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-search-hover: 0 4px 14px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.05);
-  --shadow-focus: 0 4px 16px rgba(185, 28, 28, 0.1), 0 0 0 3px var(--primary-ring);
+  --shadow-search: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-search-hover: 0 3px 10px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-focus: 0 3px 12px rgba(15, 23, 42, 0.09), 0 0 0 3px rgba(31, 41, 55, 0.08);
   --skeleton-from: #f1f5f9;
   --skeleton-to: #e2e8f0;
   --serp-offset: 176px;
-  --serp-width: 740px;
+  --serp-width: 800px;
 }
 
 [data-theme="dark"] {
   --primary: #ef4444;
   --primary-hover: #f87171;
-  --primary-soft: rgba(239, 68, 68, 0.16);
-  --primary-ring: rgba(239, 68, 68, 0.25);
+  --primary-soft: rgba(239, 68, 68, 0.14);
+  --primary-ring: rgba(239, 68, 68, 0.22);
   --bg: #111827;
-  --bg-secondary: #1f2937;
-  --bg-hover: #273244;
-  --bg-header: rgba(17, 24, 39, 0.94);
+  --bg-secondary: #1e293b;
+  --bg-hover: #263244;
+  --bg-header: rgba(17, 24, 39, 0.95);
   --surface: #1f2937;
   --text-primary: #f3f4f6;
-  --text-secondary: #94a3b8;
-  --text-body: #cbd5e1;
-  --border: #334155;
-  --border-strong: #475569;
-  --link: #93c5fd;
-  --link-visited: #c4b5fd;
-  --highlight-bg: rgba(254, 243, 199, 0.2);
-  --highlight-text: #fef08a;
-  --shadow-search: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --shadow-search-hover: 0 6px 20px rgba(0, 0, 0, 0.5);
-  --shadow-focus: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 0 3px var(--primary-ring);
+  --text-secondary: #9ca3af;
+  --text-body: #d1d5db;
+  --border: #374151;
+  --border-strong: #4b5563;
+  --divider: rgba(55, 65, 81, 0.65);
+  --link: #60a5fa;
+  --link-hover: #93c5fd;
+  --highlight-bg: #55451a;
+  --highlight-text: #fde68a;
+  --shadow-search: 0 1px 4px rgba(0, 0, 0, 0.32);
+  --shadow-search-hover: 0 4px 14px rgba(0, 0, 0, 0.44);
+  --shadow-focus: 0 4px 16px rgba(0, 0, 0, 0.48), 0 0 0 3px rgba(148, 163, 184, 0.2);
   --skeleton-from: #1f2937;
-  --skeleton-to: #334155;
+  --skeleton-to: #374151;
 }
 
 * {
@@ -161,11 +163,11 @@ body.results-mode .top-nav {
 }
 
 .icon-btn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background-color: var(--surface);
+  background-color: transparent;
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
@@ -178,6 +180,11 @@ body.results-mode .top-nav {
   background-color: var(--bg-hover);
   color: var(--text-primary);
   border-color: var(--border-strong);
+}
+
+.icon-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--border-strong);
 }
 
 .home-theme-btn {
@@ -364,7 +371,7 @@ body.home-mode .main-content {
 
 .search-box:focus-within {
   box-shadow: var(--shadow-focus);
-  border-color: var(--primary);
+  border-color: var(--border-strong);
 }
 
 .search-box-container.active .search-box {
@@ -702,9 +709,9 @@ body.results-mode .header-actions-right {
 }
 
 .subdomain-select.has-filter {
-  border-color: var(--primary);
-  background-color: var(--primary-soft);
-  color: var(--primary);
+  border-color: var(--border-strong);
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .select-chevron {
@@ -721,19 +728,20 @@ body.results-mode .header-actions-right {
   padding: 0 11px;
   font-family: inherit;
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--primary);
-  background-color: var(--primary-soft);
-  border: 1px solid transparent;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .reset-filter-btn:hover {
-  background-color: rgba(185, 28, 28, 0.14);
-  border-color: rgba(185, 28, 28, 0.22);
+  color: var(--primary);
+  border-color: rgba(185, 28, 28, 0.3);
+  background-color: var(--primary-soft);
 }
 
 /* ==========================================================================
@@ -792,18 +800,19 @@ body.results-mode .header-actions-right {
   font-size: 12px;
   padding: 3px 10px;
   border-radius: 999px;
-  background-color: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 600;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-weight: 500;
 }
 
 /* ==========================================================================
    3.5 SEARCH RESULT ITEM (A. Source · B. Title · C. Description · D. Metadata)
    ========================================================================== */
 .result-item {
-  padding: 0 0 24px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 0 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--divider);
 }
 
 .result-item:last-child {
@@ -816,7 +825,8 @@ body.results-mode .header-actions-right {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 7px;
+  min-width: 0;
 }
 
 .favicon-wrap {
@@ -840,20 +850,23 @@ body.results-mode .header-actions-right {
 
 .source-text {
   min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  gap: 2px;
+  line-height: 1.3;
 }
 
 .source-domain-line {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .source-domain {
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -879,35 +892,38 @@ body.results-mode .header-actions-right {
   flex-shrink: 0;
 }
 
-/* B. Result Title */
+/* B. Result Title (màu xanh dương thống nhất, hover đậm hơn, focus rõ ràng) */
 .result-title-link {
   display: inline-block;
   text-decoration: none;
   max-width: 100%;
+  border-radius: 4px;
 }
 
 .result-title {
   font-size: 19px;
   font-weight: 500;
-  line-height: 1.38;
+  line-height: 1.36;
   color: var(--link);
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   transition: color 0.12s ease;
 }
 
-.result-title-link:visited .result-title {
-  color: var(--link-visited);
-}
-
 .result-title-link:hover .result-title {
+  color: var(--link-hover);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.result-title-link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
 }
 
 /* C. Result Description (2–3 dòng, line-clamp, highlight dịu #FEF3C7) */
 .result-snippet {
   font-size: 14.5px;
-  line-height: 1.62;
+  line-height: 1.6;
   color: var(--text-body);
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -930,19 +946,28 @@ mark {
   padding: 0;
 }
 
-/* D. Metadata Row */
+/* D. Metadata Row (gọn, rõ ràng, phân biệt loại nội dung · đơn vị · ngày thu thập) */
 .result-meta-footer {
-  margin-top: 8px;
+  margin-top: 7px;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
+.meta-type-tag {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
 .meta-sep {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 /* ==========================================================================

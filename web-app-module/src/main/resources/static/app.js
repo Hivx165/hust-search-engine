@@ -627,7 +627,7 @@ function buildMetadataItems(domain, fileType, crawledDate) {
   const items = [];
   if (fileType) {
     const label = fileType === "HTML" ? "Trang web" : `Tài liệu ${fileType}`;
-    items.push(`<span>${escapeHtml(label)}</span>`);
+    items.push(`<span class="meta-type-tag">${escapeHtml(label)}</span>`);
   }
   const unitName = subdomainLabels.get(domain);
   if (unitName && unitName !== "Tất cả các Trang") {
@@ -639,7 +639,7 @@ function buildMetadataItems(domain, fileType, crawledDate) {
       const dd = String(d.getDate()).padStart(2, "0");
       const mm = String(d.getMonth() + 1).padStart(2, "0");
       const yyyy = d.getFullYear();
-      items.push(`<span>Cập nhật: ${dd}/${mm}/${yyyy}</span>`);
+      items.push(`<span>Thu thập: ${dd}/${mm}/${yyyy}</span>`);
     }
   }
   return items;
