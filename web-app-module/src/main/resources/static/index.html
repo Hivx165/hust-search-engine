@@ -147,29 +147,65 @@
         </div>
       </div>
 
-      <!-- Thanh điều hướng tab & bộ lọc cố định ngay dưới ô tìm kiếm (chế độ Kết quả) -->
-      <div class="filter-bar" aria-label="Điều hướng và bộ lọc theo đơn vị HUST">
+      <!-- Thanh điều hướng & bộ lọc đơn vị thống nhất (chế độ Kết quả) -->
+      <div class="filter-bar" aria-label="Bộ lọc phạm vi tìm kiếm theo đơn vị HUST">
         <div class="filter-bar-inner">
-          <div id="quickFilterTabs" class="filter-tabs" role="tablist" aria-label="Phạm vi tìm kiếm nhanh">
+          <div id="quickFilterTabs" class="filter-tabs" role="tablist" aria-label="Phạm vi tìm kiếm">
             <button type="button" class="filter-tab active" data-subdomain="" role="tab" aria-selected="true">Tất cả</button>
             <button type="button" class="filter-tab" data-subdomain="hust.edu.vn" role="tab" aria-selected="false">Trang chủ</button>
-            <button type="button" class="filter-tab" data-subdomain="sdh.hust.edu.vn" role="tab" aria-selected="false">Sau đại học</button>
-            <button type="button" class="filter-tab" data-subdomain="ctsv.hust.edu.vn" role="tab" aria-selected="false">Công tác SV</button>
             <button type="button" class="filter-tab" data-subdomain="ts.hust.edu.vn" role="tab" aria-selected="false">Tuyển sinh</button>
-            <button type="button" class="filter-tab" data-subdomain="soict.hust.edu.vn" role="tab" aria-selected="false">SOICT</button>
+            <button type="button" class="filter-tab" data-subdomain="ctsv.hust.edu.vn" role="tab" aria-selected="false">Công tác SV</button>
+            <button type="button" class="filter-tab" data-subdomain="sdh.hust.edu.vn" role="tab" aria-selected="false">Sau đại học</button>
           </div>
 
-          <div class="filter-select-group">
-            <label for="subdomainFilter" class="filter-select-label">Đơn vị</label>
-            <div class="select-wrapper">
-              <select id="subdomainFilter" class="subdomain-select" aria-label="Lọc theo đơn vị HUST"></select>
-              <svg class="select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-              </svg>
+          <!-- Popover chọn Trường / Khoa / Đơn vị khác (thay thế hoàn toàn native select) -->
+          <div id="unitPicker" class="unit-picker">
+            <div class="unit-picker-control">
+              <button
+                type="button"
+                id="unitPickerTrigger"
+                class="filter-tab unit-picker-trigger"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="unitPickerMenu"
+              >
+                <span id="unitPickerLabel" class="unit-picker-label">Trường &amp; Khoa</span>
+                <svg class="unit-picker-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="clearUnitBtn"
+                class="unit-picker-clear"
+                title="Bỏ lọc đơn vị"
+                aria-label="Bỏ lọc đơn vị"
+                hidden
+              >
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <line x1="14" y1="6" x2="6" y2="14"></line>
+                  <line x1="6" y1="6" x2="14" y2="14"></line>
+                </svg>
+              </button>
             </div>
-            <button type="button" id="resetFilterBtn" class="reset-filter-btn" hidden aria-label="Xóa bộ lọc đơn vị">
-              Xóa bộ lọc
-            </button>
+
+            <div id="unitPickerMenu" class="unit-picker-menu" role="dialog" aria-label="Chọn Trường, Khoa hoặc Đơn vị HUST" hidden>
+              <div class="unit-search-wrap">
+                <svg class="unit-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input
+                  type="text"
+                  id="unitSearchInput"
+                  class="unit-search-input"
+                  placeholder="Tìm trường, khoa, mã đơn vị..."
+                  autocomplete="off"
+                  aria-label="Tìm nhanh đơn vị HUST"
+                />
+              </div>
+              <div id="unitPickerList" class="unit-picker-list" role="listbox" aria-label="Danh sách đơn vị HUST"></div>
+            </div>
           </div>
         </div>
       </div>

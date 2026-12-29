@@ -32,17 +32,48 @@ const searchStats = document.getElementById("searchStats");
 const paginationContainer = document.getElementById("paginationContainer");
 const searchHistoryDropdown = document.getElementById("searchHistory");
 const searchBoxContainer = document.querySelector(".search-box-container");
-const subdomainFilter = document.getElementById("subdomainFilter");
 const quickFilterTabs = document.getElementById("quickFilterTabs");
-const resetFilterBtn = document.getElementById("resetFilterBtn");
+const unitPicker = document.getElementById("unitPicker");
+const unitPickerTrigger = document.getElementById("unitPickerTrigger");
+const unitPickerLabel = document.getElementById("unitPickerLabel");
+const unitPickerMenu = document.getElementById("unitPickerMenu");
+const unitSearchInput = document.getElementById("unitSearchInput");
+const unitPickerList = document.getElementById("unitPickerList");
+const clearUnitBtn = document.getElementById("clearUnitBtn");
 const themeToggleBtns = document.querySelectorAll(".theme-toggle-btn");
 
 const HISTORY_KEY = "finder_search_history";
 const THEME_KEY = "finder_theme";
 
+const QUICK_TAB_SUBDOMAINS = new Set([
+  "",
+  "hust.edu.vn",
+  "ts.hust.edu.vn",
+  "ctsv.hust.edu.vn",
+  "sdh.hust.edu.vn",
+]);
+
+const ACADEMIC_UNIT_SUBDOMAINS = new Set([
+  "soict.hust.edu.vn",
+  "seee.hust.edu.vn",
+  "sme.hust.edu.vn",
+  "fami.hust.edu.vn",
+  "sami.hust.edu.vn",
+  "scls.hust.edu.vn",
+  "smse.hust.edu.vn",
+  "sem.hust.edu.vn",
+  "sofl.hust.edu.vn",
+  "fed.hust.edu.vn",
+  "bme.hust.edu.vn",
+]);
+
 let currentKeyword = "";
+let currentSubdomain = "";
 let activeRequestId = 0;
 let subdomainLabels = new Map();
+/** @type {SubdomainItem[]} */
+let allSubdomains = [];
+let pickerFocusIndex = -1;
 
 // ===== CHẾ ĐỘ HIỂN THỊ (HOME vs RESULTS) =====
 function setViewMode(mode) {
@@ -57,10 +88,11 @@ function setViewMode(mode) {
 
 function goHome(pushHistory = true) {
   currentKeyword = "";
+  currentSubdomain = "";
   activeRequestId++;
   searchInput.value = "";
   updateClearButton();
-  if (subdomainFilter) subdomainFilter.value = "";
+  closeUnitPicker();
   syncFilterUI("");
   resultsContainer.innerHTML = "";
   searchStats.innerHTML = "";
@@ -132,46 +164,207 @@ brandLogo.addEventListener("click", (e) => {
   goHome(true);
 });
 
-// Navigation Tabs (giữ nguyên truy vấn khi chuyển tab)
-if (quickFilterTabs) {
-  quickFilterTabs.addEventListener("click", (e) => {
-    const tab = e.target.closest(".filter-tab");
-    if (!tab) return;
-    const subdomain = tab.getAttribute("data-subdomain") || "";
-    if (subdomainFilter) subdomainFilter.value = subdomain;
-    syncFilterUI(subdomain);
-    const activeQuery = currentKeyword || searchInput.value.trim();
-    if (activeQuery) {
-      currentKeyword = activeQuery;
-      fetchResults(activeQuery, 1);
-    }
-  });
-}
-
-// Dropdown 21 đơn vị HUST (giữ nguyên truy vấn khi đổi bộ lọc)
-subdomainFilter.addEventListener("change", () => {
-  const subdomain = subdomainFilter.value;
-  syncFilterUI(subdomain);
+function selectSubdomain(subdomain) {
+  const next = subdomain || "";
+  currentSubdomain = next;
+  closeUnitPicker();
+  syncFilterUI(next);
   const activeQuery = currentKeyword || searchInput.value.trim();
   if (activeQuery) {
     currentKeyword = activeQuery;
     fetchResults(activeQuery, 1);
   }
-});
+}
 
-// Nút Xóa bộ lọc
-if (resetFilterBtn) {
-  resetFilterBtn.addEventListener("click", () => {
-    subdomainFilter.value = "";
-    syncFilterUI("");
-    if (currentKeyword) {
-      fetchResults(currentKeyword, 1);
+// Navigation Tabs (giữ nguyên truy vấn khi chuyển tab)
+if (quickFilterTabs) {
+  quickFilterTabs.addEventListener("click", (e) => {
+    const tab = e.target.closest(".filter-tab");
+    if (!tab) return;
+    selectSubdomain(tab.getAttribute("data-subdomain") || "");
+  });
+}
+
+// Custom Unit Picker Popover (Trường & Khoa / Đơn vị khác)
+function normalizeSearchText(text) {
+  return String(text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+}
+
+function openUnitPicker() {
+  if (!unitPicker || !unitPickerMenu || !unitPickerTrigger) return;
+  unitPicker.classList.add("open");
+  unitPickerMenu.hidden = false;
+  unitPickerTrigger.setAttribute("aria-expanded", "true");
+  if (unitSearchInput) {
+    unitSearchInput.value = "";
+  }
+  pickerFocusIndex = -1;
+  renderUnitPickerList("");
+  requestAnimationFrame(() => {
+    if (unitSearchInput) unitSearchInput.focus();
+  });
+}
+
+function closeUnitPicker() {
+  if (!unitPicker || !unitPickerMenu || !unitPickerTrigger) return;
+  unitPicker.classList.remove("open");
+  unitPickerMenu.hidden = true;
+  unitPickerTrigger.setAttribute("aria-expanded", "false");
+  pickerFocusIndex = -1;
+}
+
+function renderUnitPickerList(filterText) {
+  if (!unitPickerList) return;
+  const query = normalizeSearchText(filterText);
+  const units = allSubdomains.filter((item) => item.value);
+
+  const renderGroup = (title, items) => {
+    if (items.length === 0) return "";
+    const rows = items
+      .map((item) => {
+        const isSelected = item.value === currentSubdomain;
+        return `
+          <button
+            type="button"
+            class="unit-option ${isSelected ? "selected" : ""}"
+            role="option"
+            aria-selected="${isSelected}"
+            data-subdomain="${escapeHtml(item.value)}"
+          >
+            <span class="unit-option-text">
+              <span class="unit-option-name">${escapeHtml(item.label)}</span>
+              <span class="unit-option-domain">${escapeHtml(item.value)}</span>
+            </span>
+            ${
+              isSelected
+                ? `<svg class="unit-option-check" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.414l-7.5 7.5a1 1 0 01-1.414 0l-3.5-3.5a1 1 0 111.414-1.414L8.5 12.086l6.79-6.796a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>`
+                : ""
+            }
+          </button>`;
+      })
+      .join("");
+    return `<div class="unit-group-title">${escapeHtml(title)}</div>${rows}`;
+  };
+
+  if (query) {
+    const matched = units.filter((item) => {
+      const haystack = normalizeSearchText(`${item.label} ${item.value}`);
+      return haystack.includes(query);
+    });
+    if (matched.length === 0) {
+      unitPickerList.innerHTML = `<div class="unit-empty">Không tìm thấy đơn vị phù hợp</div>`;
+      return;
+    }
+    unitPickerList.innerHTML = renderGroup("Kết quả tìm thấy", matched);
+    return;
+  }
+
+  // Không trùng lặp với 5 tab chính khi mở danh sách mặc định
+  const extraUnits = units.filter((item) => !QUICK_TAB_SUBDOMAINS.has(item.value));
+  const academic = extraUnits.filter((item) => ACADEMIC_UNIT_SUBDOMAINS.has(item.value));
+  const portals = extraUnits.filter((item) => !ACADEMIC_UNIT_SUBDOMAINS.has(item.value));
+
+  const html = [
+    renderGroup("Trường / Khoa / Viện", academic),
+    renderGroup("Cổng thông tin & Trung tâm", portals),
+  ].join("");
+
+  unitPickerList.innerHTML =
+    html || `<div class="unit-empty">Chưa có danh sách đơn vị</div>`;
+}
+
+function updatePickerFocus(nextIndex) {
+  if (!unitPickerList) return;
+  const options = Array.from(unitPickerList.querySelectorAll(".unit-option"));
+  if (options.length === 0) return;
+  pickerFocusIndex = (nextIndex + options.length) % options.length;
+  options.forEach((opt, idx) => {
+    opt.classList.toggle("focused", idx === pickerFocusIndex);
+  });
+  options[pickerFocusIndex].scrollIntoView({ block: "nearest" });
+}
+
+if (unitPickerTrigger) {
+  unitPickerTrigger.addEventListener("click", () => {
+    if (unitPicker && unitPicker.classList.contains("open")) {
+      closeUnitPicker();
+    } else {
+      openUnitPicker();
     }
   });
 }
 
+if (unitSearchInput) {
+  unitSearchInput.addEventListener("input", () => {
+    pickerFocusIndex = -1;
+    renderUnitPickerList(unitSearchInput.value);
+  });
+
+  unitSearchInput.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      updatePickerFocus(pickerFocusIndex + 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      updatePickerFocus(pickerFocusIndex <= 0 ? -1 : pickerFocusIndex - 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const options = unitPickerList
+        ? Array.from(unitPickerList.querySelectorAll(".unit-option"))
+        : [];
+      const target =
+        pickerFocusIndex >= 0 && options[pickerFocusIndex]
+          ? options[pickerFocusIndex]
+          : options[0];
+      if (target) {
+        selectSubdomain(target.getAttribute("data-subdomain") || "");
+      }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeUnitPicker();
+      if (unitPickerTrigger) unitPickerTrigger.focus();
+    }
+  });
+}
+
+if (unitPickerList) {
+  unitPickerList.addEventListener("click", (e) => {
+    const opt = e.target.closest(".unit-option");
+    if (!opt) return;
+    selectSubdomain(opt.getAttribute("data-subdomain") || "");
+  });
+}
+
+if (clearUnitBtn) {
+  clearUnitBtn.addEventListener("click", () => {
+    selectSubdomain("");
+  });
+}
+
+document.addEventListener("click", (e) => {
+  if (unitPicker && unitPicker.classList.contains("open") && !e.target.closest("#unitPicker")) {
+    closeUnitPicker();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && unitPicker && unitPicker.classList.contains("open")) {
+    closeUnitPicker();
+    if (unitPickerTrigger) unitPickerTrigger.focus();
+  }
+});
+
 function syncFilterUI(subdomain) {
   const val = subdomain || "";
+  currentSubdomain = val;
+  const isQuickTab = QUICK_TAB_SUBDOMAINS.has(val);
+
   if (quickFilterTabs) {
     quickFilterTabs.querySelectorAll(".filter-tab").forEach((tab) => {
       const tabVal = tab.getAttribute("data-subdomain") || "";
@@ -180,11 +373,22 @@ function syncFilterUI(subdomain) {
       tab.setAttribute("aria-selected", String(isActive));
     });
   }
-  if (subdomainFilter) {
-    subdomainFilter.classList.toggle("has-filter", val !== "");
+
+  if (unitPickerTrigger && unitPickerLabel) {
+    if (!isQuickTab && val) {
+      const label = subdomainLabels.get(val) || val;
+      unitPickerLabel.textContent = label;
+      unitPickerTrigger.title = label;
+      unitPickerTrigger.classList.add("active");
+    } else {
+      unitPickerLabel.textContent = "Trường & Khoa";
+      unitPickerTrigger.removeAttribute("title");
+      unitPickerTrigger.classList.remove("active");
+    }
   }
-  if (resetFilterBtn) {
-    resetFilterBtn.hidden = val === "";
+
+  if (clearUnitBtn) {
+    clearUnitBtn.hidden = isQuickTab || !val;
   }
 }
 
@@ -215,7 +419,6 @@ window.addEventListener("popstate", (event) => {
     const { keyword, subdomain = "", page = 1 } = event.state;
     searchInput.value = keyword;
     updateClearButton();
-    subdomainFilter.value = subdomain;
     syncFilterUI(subdomain);
     currentKeyword = keyword;
     setViewMode("results");
@@ -252,7 +455,7 @@ function fetchResults(keyword, page, options = {}) {
   showLoadingSkeleton();
   document.title = `${keyword} — Finder`;
 
-  const subdomain = subdomainFilter ? subdomainFilter.value : "";
+  const subdomain = currentSubdomain || "";
   const uiUrl = `/?keyword=${encodeURIComponent(keyword)}&subdomain=${encodeURIComponent(subdomain)}&page=${page}`;
 
   if (pushHistory) {
@@ -298,25 +501,19 @@ function fetchResults(keyword, page, options = {}) {
 function renderResults(data) {
   const totalResults = Number(data?.totalResults ?? 0);
   const processingTimeMs = Number(data?.processingTimeMs ?? 0);
-  const activeSubdomain = subdomainFilter ? subdomainFilter.value : "";
+  const activeSubdomain = currentSubdomain || "";
   const scopeLabel = activeSubdomain
     ? subdomainLabels.get(activeSubdomain) || activeSubdomain
-    : "Tất cả các Trang";
+    : "";
 
-  // 3.4 Search Results Summary (nhỏ gọn, trung tính)
+  // 3.4 Search Results Summary (nhỏ gọn, không lặp lại chip bộ lọc)
   const timeSec = (processingTimeMs / 1000).toFixed(2);
   let statsHtml = `
     <div class="stats-main">
       <span>Khoảng <strong>${totalResults.toLocaleString("vi-VN")}</strong> kết quả</span>
       <span>cho <span class="stats-query">“${escapeHtml(currentKeyword)}”</span></span>
+      ${scopeLabel ? `<span>trong <span class="stats-query">${escapeHtml(scopeLabel)}</span></span>` : ""}
       <span>(${timeSec} giây)</span>
-    </div>
-    <div class="stats-scope-group">
-      ${
-        activeSubdomain
-          ? `<span class="active-filter-pill">Bộ lọc: ${escapeHtml(scopeLabel)}</span>`
-          : `<span class="stats-scope">Phạm vi: ${escapeHtml(scopeLabel)}</span>`
-      }
     </div>
   `;
   searchStats.innerHTML = statsHtml;
@@ -406,9 +603,7 @@ function renderEmptyState(activeSubdomain) {
   resultsContainer.querySelectorAll(".suggestion-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (btn.getAttribute("data-action") === "clear-filter") {
-        subdomainFilter.value = "";
-        syncFilterUI("");
-        fetchResults(currentKeyword, 1);
+        selectSubdomain("");
         return;
       }
       const q = btn.getAttribute("data-query");
@@ -667,32 +862,24 @@ function showLoadingSkeleton() {
 
 // ===== LOAD 21 ĐƠN VỊ HUST TỪ BACKEND =====
 async function loadSubdomains(initialSubdomain = "") {
-  if (!subdomainFilter) return;
-
   try {
     const response = await fetch("/api/subdomains");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     /** @type {SubdomainItem[]} */
     const data = await response.json();
 
-    subdomainFilter.innerHTML = "";
+    allSubdomains = Array.isArray(data) ? data : [];
     subdomainLabels.clear();
-    data.forEach((item) => {
-      const option = document.createElement("option");
-      option.value = item.value;
-      option.textContent = item.label;
-      subdomainFilter.appendChild(option);
+    allSubdomains.forEach((item) => {
       if (item.value) {
         subdomainLabels.set(item.value, item.label);
       }
     });
 
-    if (initialSubdomain) {
-      subdomainFilter.value = initialSubdomain;
-    }
+    currentSubdomain = initialSubdomain || "";
   } catch (error) {
     console.error("Lỗi khi tải danh sách subdomain:", error);
-    subdomainFilter.innerHTML = '<option value="">Tất cả các Trang</option>';
+    allSubdomains = [];
   }
 }
 
