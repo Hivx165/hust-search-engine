@@ -3,36 +3,185 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>HUST Search Engine</title>
+    <title>Finder — Tìm kiếm thông tin ĐHBK Hà Nội</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@800;900&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <header class="search-header">
-      <h1 class="logo">HUST Search</h1>
+  <body class="home-mode">
+    <!-- Hiệu ứng tuyết rơi nhẹ (chỉ hiện ở Trang chủ) -->
+    <div class="snow-layer" aria-hidden="true">
+      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
+      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
+      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
+      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
+    </div>
 
-      <!-- Hộp tìm kiếm chính -->
-      <div class="search-box-container">
-        <div class="search-box">
-          <input
-            type="text"
-            id="searchInput"
-            placeholder="Nhập từ khóa tìm kiếm..."
-            autocomplete="off"
-          />
-          <button id="searchBtn">Tìm kiếm</button>
+    <!-- Nút chuyển giao diện Sáng / Tối góc trên trái (Trang chủ) -->
+    <nav class="top-nav" aria-label="Tiện ích đầu trang">
+      <button
+        type="button"
+        id="themeToggleHome"
+        class="icon-btn theme-toggle-btn home-theme-btn"
+        title="Chuyển giao diện Sáng / Tối"
+        aria-label="Chuyển giao diện Sáng / Tối"
+      ></button>
+    </nav>
+
+    <!-- HEADER: Chuyển đổi mượt giữa trạng thái Trang chủ Giáng sinh và Trang Kết quả -->
+    <header class="search-header">
+      <div class="header-main-row">
+        <!-- Thương hiệu Finder kèm mũ Noel và tia sáng Giáng sinh -->
+        <a
+          href="/"
+          id="brandLogo"
+          class="brand-logo"
+          aria-label="Finder — Về trang chủ"
+        >
+          <span class="brand-wordmark-wrap">
+            <!-- Mũ ông già Noel đội trên chữ F -->
+            <svg class="santa-hat" viewBox="0 0 84 68" fill="none" aria-hidden="true">
+              <path
+                d="M15 44C14 22 33 7 53 11C64 13 71 21 72 30C61 25 46 27 35 37C27 44 21 48 15 44Z"
+                fill="#C62828"
+                stroke="#8E1616"
+                stroke-width="2"
+              />
+              <path
+                d="M25 22C34 15 47 13 57 17"
+                stroke="#EF5350"
+                stroke-width="3"
+                stroke-linecap="round"
+                opacity="0.65"
+              />
+              <path
+                d="M28 45C36 33 56 26 73 30C76 31 77 36 74 39C62 40 46 43 34 52C30 55 25 50 28 45Z"
+                fill="#FFFFFF"
+                stroke="#E5E7EB"
+                stroke-width="2"
+              />
+              <circle cx="13" cy="48" r="9" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="2" />
+            </svg>
+
+            <span class="brand-name">Finder</span>
+
+            <!-- 3 tia sáng vui tươi bên phải chữ r -->
+            <svg class="brand-sparkles" viewBox="0 0 38 36" fill="none" aria-hidden="true">
+              <path d="M5 12L10 3" stroke="#C62828" stroke-width="4" stroke-linecap="round" />
+              <path d="M15 20L27 11" stroke="#C62828" stroke-width="4" stroke-linecap="round" />
+              <path d="M19 30L33 27" stroke="#C62828" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          </span>
+
+          <!-- Đường kẻ cây thông Noel (chỉ hiện ở Trang chủ) -->
+          <span class="festive-divider" aria-hidden="true">
+            <span class="divider-line"></span>
+            <svg class="mini-tree" viewBox="0 0 24 28" fill="none">
+              <path d="M12 2L6 10H9.5L4.5 17H8.5L3 24H21L15.5 17H19.5L14.5 10H18L12 2Z" fill="#C62828" />
+              <rect x="10.5" y="23.5" width="3" height="3.5" rx="0.8" fill="#8E1616" />
+            </svg>
+            <span class="divider-line"></span>
+          </span>
+        </a>
+
+        <!-- Hộp tìm kiếm trung tâm -->
+        <div class="search-box-wrapper">
+          <div class="search-box-container">
+            <div class="search-box">
+              <span class="search-leading-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="Ask Finder"
+                autocomplete="off"
+                aria-label="Từ khóa tìm kiếm"
+              />
+              <button
+                type="button"
+                id="clearBtn"
+                class="clear-btn"
+                title="Xóa từ khóa"
+                aria-label="Xóa từ khóa"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+              <span class="search-divider" aria-hidden="true"></span>
+              <button
+                type="button"
+                id="searchBtn"
+                class="search-submit-btn"
+                title="Tìm kiếm"
+                aria-label="Tìm kiếm"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                </svg>
+              </button>
+            </div>
+            <div id="searchHistory" class="search-history"></div>
+          </div>
         </div>
-        <div id="searchHistory" class="search-history"></div>
+
+        <!-- Nút chuyển giao diện Sáng / Tối ở chế độ Kết quả -->
+        <div class="header-actions-right">
+          <button
+            type="button"
+            id="themeToggleResults"
+            class="icon-btn theme-toggle-btn"
+            title="Chuyển giao diện Sáng / Tối"
+            aria-label="Chuyển giao diện Sáng / Tối"
+          ></button>
+        </div>
+      </div>
+
+      <!-- Thanh điều hướng tab & bộ lọc cố định ngay dưới ô tìm kiếm (chế độ Kết quả) -->
+      <div class="filter-bar" aria-label="Điều hướng và bộ lọc theo đơn vị HUST">
+        <div class="filter-bar-inner">
+          <div id="quickFilterTabs" class="filter-tabs" role="tablist" aria-label="Phạm vi tìm kiếm nhanh">
+            <button type="button" class="filter-tab active" data-subdomain="" role="tab" aria-selected="true">Tất cả</button>
+            <button type="button" class="filter-tab" data-subdomain="hust.edu.vn" role="tab" aria-selected="false">Trang chủ</button>
+            <button type="button" class="filter-tab" data-subdomain="sdh.hust.edu.vn" role="tab" aria-selected="false">Sau đại học</button>
+            <button type="button" class="filter-tab" data-subdomain="ctsv.hust.edu.vn" role="tab" aria-selected="false">Công tác SV</button>
+            <button type="button" class="filter-tab" data-subdomain="ts.hust.edu.vn" role="tab" aria-selected="false">Tuyển sinh</button>
+            <button type="button" class="filter-tab" data-subdomain="soict.hust.edu.vn" role="tab" aria-selected="false">SOICT</button>
+          </div>
+
+          <div class="filter-select-group">
+            <label for="subdomainFilter" class="filter-select-label">Đơn vị</label>
+            <div class="select-wrapper">
+              <select id="subdomainFilter" class="subdomain-select" aria-label="Lọc theo đơn vị HUST"></select>
+              <svg class="select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+              </svg>
+            </div>
+            <button type="button" id="resetFilterBtn" class="reset-filter-btn" hidden aria-label="Xóa bộ lọc đơn vị">
+              Xóa bộ lọc
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
-    <!-- MAIN CONTENT -->
+    <!-- KHU VỰC KẾT QUẢ TÌM KIẾM (ẩn ở chế độ Trang chủ) -->
     <main class="main-content">
-      <div class="filter-container">
-        <select id="subdomainFilter" class="subdomain-select-bottom"></select>
+      <div class="results-column">
+        <div id="searchStats" class="search-stats" aria-live="polite"></div>
+        <div id="resultsContainer" class="results-container"></div>
+        <nav id="paginationContainer" class="pagination" aria-label="Phân trang kết quả tìm kiếm"></nav>
       </div>
-      <div id="searchStats" class="search-stats"></div>
-      <div id="resultsContainer" class="results-container"></div>
-      <div id="paginationContainer" class="pagination"></div>
     </main>
 
     <script src="app.js"></script>

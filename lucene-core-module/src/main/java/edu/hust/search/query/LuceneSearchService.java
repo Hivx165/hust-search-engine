@@ -193,15 +193,20 @@ public class LuceneSearchService implements Closeable {
     }
 
     /**
-     * Chuyển đổi ScoreDoc thành SearchResultDTO và trích đoạn liên quan.
+     * Chuyển đổi ScoreDoc thành SearchResultDTO kèm bôi đậm từ khóa (<mark>)
+     * cho cả tiêu đề (giữ nguyên đầy đủ không cắt) và đoạn trích nội dung.
      */
     private List<SearchResultDTO> buildResults(Query query, ScoreDoc[] scoreDocs) throws Exception {
         List<SearchResultDTO> results = new ArrayList<>(scoreDocs.length);
 
-        SimpleHTMLFormatter formatter = new SimpleHTMLFormatter("", "");
-        QueryScorer scorer = new QueryScorer(query);
-        Highlighter highlighter = new Highlighter(formatter, scorer);
-        highlighter.setTextFragmenter(new SimpleSpanFragmenter(scorer, DEFAULT_MAX_FRAGMENT_SIZE));
+        SimpleHTMLFormatter formatter = new SimpleHTMLFormatter(HIGHLIGHT_PRE_TAG, HIGHLIGHT_POST_TAG);
+        QueryScorer contentScorer = new QueryScorer(query);
+        Highlighter contentHighlighter = new Highlighter(formatter, contentScorer);
+        contentHighlighter.setTextFragmenter(new SimpleSpanFragmenter(contentScorer, DEFAULT_MAX_FRAGMENT_SIZE));
+
+        QueryScorer titleScorer = new QueryScorer(query);
+        Highlighter titleHighlighter = new Highlighter(formatter, titleScorer);
+        titleHighlighter.setTextFragmenter(new NullFragmenter());
 
         for (ScoreDoc scoreDoc : scoreDocs) {
             Document doc = searcher.storedFields().document(scoreDoc.doc);
@@ -216,11 +221,11 @@ public class LuceneSearchService implements Closeable {
                     : 0L;
             long crawledDate = crawledDateNum != null ? crawledDateNum.longValue() : 0L;
 
-            // Trích đoạn nội dung liên quan nhất (không chèn thẻ highlight)
+            // Trích đoạn nội dung liên quan nhất kèm thẻ <mark> bôi đậm từ khóa
             String snippet = null;
             if (content != null && !content.isBlank()) {
                 try {
-                    snippet = highlighter.getBestFragment(analyzer, DocumentSchema.FIELD_CONTENT, content);
+                    snippet = contentHighlighter.getBestFragment(analyzer, DocumentSchema.FIELD_CONTENT, content);
                 } catch (Exception ignored) {
                 }
                 if (snippet == null || snippet.isBlank()) {
@@ -232,13 +237,22 @@ public class LuceneSearchService implements Closeable {
                 snippet = "";
             }
 
-            // Giữ nguyên toàn bộ tiêu đề gốc để không bị cắt xén
-            String fullTitle = (title != null) ? title.trim() : "";
+            // Bôi đậm từ khóa trên toàn bộ tiêu đề gốc (NullFragmenter giữ nguyên không cắt)
+            String highlightedTitle = (title != null) ? title.trim() : "";
+            if (!highlightedTitle.isEmpty()) {
+                try {
+                    String hlTitle = titleHighlighter.getBestFragment(analyzer, DocumentSchema.FIELD_TITLE, highlightedTitle);
+                    if (hlTitle != null && !hlTitle.isBlank()) {
+                        highlightedTitle = hlTitle.trim();
+                    }
+                } catch (Exception ignored) {
+                }
+            }
 
             SearchResultDTO dto = SearchResultDTO.builder()
                     .id(id)
                     .url(url)
-                    .title(fullTitle)
+                    .title(highlightedTitle)
                     .snippet(snippet)
                     .score(scoreDoc.score)
                     .subdomain(subdomain)
