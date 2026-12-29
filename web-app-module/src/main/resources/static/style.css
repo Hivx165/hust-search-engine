@@ -380,19 +380,6 @@ body.home-mode .main-content {
   box-shadow: var(--shadow-search-hover);
 }
 
-.search-leading-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-secondary);
-  margin-right: 12px;
-  flex-shrink: 0;
-}
-
-.search-leading-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
 #searchInput {
   flex: 1;
   min-width: 0;
