@@ -6,3 +6,8 @@ spring:
     multipart:
       max-file-size: 512MB
       max-request-size: 512MB
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true

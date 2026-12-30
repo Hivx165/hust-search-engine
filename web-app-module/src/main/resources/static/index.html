@@ -10,18 +10,10 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@800;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=4" />
   </head>
   <body class="home-mode">
-    <!-- Hiệu ứng tuyết rơi nhẹ (chỉ hiện ở Trang chủ) -->
-    <div class="snow-layer" aria-hidden="true">
-      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
-      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
-      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
-      <span class="flake"></span><span class="flake"></span><span class="flake"></span>
-    </div>
-
-    <!-- Nút chuyển giao diện Sáng / Tối góc trên trái (Trang chủ) -->
+    <!-- Tiện ích đầu trang (Trang chủ): Sáng/Tối bên trái, Dev Tool bên phải -->
     <nav class="top-nav" aria-label="Tiện ích đầu trang">
       <button
         type="button"
@@ -30,6 +22,9 @@
         title="Chuyển giao diện Sáng / Tối"
         aria-label="Chuyển giao diện Sáng / Tối"
       ></button>
+      <a href="/dev.html" class="dev-tool-btn home-dev-btn" title="Mở công cụ kiểm thử lập chỉ mục & tìm kiếm JSON">
+        Dev Tool
+      </a>
     </nav>
 
     <!-- HEADER: Chuyển đổi mượt giữa trạng thái Trang chủ Giáng sinh và Trang Kết quả -->
@@ -129,8 +124,11 @@
           </div>
         </div>
 
-        <!-- Nút chuyển giao diện Sáng / Tối ở chế độ Kết quả -->
+        <!-- Nút Dev Tool & chuyển giao diện Sáng / Tối ở chế độ Kết quả -->
         <div class="header-actions-right">
+          <a href="/dev.html" class="dev-tool-btn" title="Mở công cụ kiểm thử lập chỉ mục & tìm kiếm JSON">
+            Dev Tool
+          </a>
           <button
             type="button"
             id="themeToggleResults"
@@ -214,6 +212,6 @@
       </div>
     </main>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=4"></script>
   </body>
 </html>

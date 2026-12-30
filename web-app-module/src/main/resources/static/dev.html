@@ -107,7 +107,7 @@
       .card-title {
         font-size: 17px;
         font-weight: 700;
-        margin-bottom: 4px;
+        margin-bottom: 16px;
       }
 
       .card-subtitle {
@@ -210,7 +210,7 @@
       .stats-grid {
         margin-top: 18px;
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 12px;
       }
 
@@ -364,7 +364,6 @@
     <header class="topbar">
       <div class="topbar-brand">
         <a href="/" class="brand-name">Finder</a>
-        <span class="dev-badge">Dev Tool · Benchmark JSON</span>
       </div>
       <a href="/" class="back-link">← Về trang tìm kiếm chính</a>
     </header>
@@ -372,11 +371,7 @@
     <main class="container">
       <!-- KHỐI 1: NẠP FILE JSON & LẬP CHỈ MỤC -->
       <section class="card">
-        <h1 class="card-title">1. Nạp dữ liệu JSON &amp; Lập chỉ mục Lucene (độc lập)</h1>
-        <p class="card-subtitle">
-          Hỗ trợ file JSON Array 4 trường (<code>url</code>, <code>title</code>, <code>content</code>, <code>desc</code>)
-          hoặc JSON Lines. Dữ liệu được ghi vào chỉ mục riêng (<code>storage/dev_lucene_index</code>), không ảnh hưởng dữ liệu chính.
-        </p>
+        <h1 class="card-title">1. Nạp dữ liệu JSON &amp; Lập chỉ mục Lucene</h1>
 
         <div id="uploadPane" class="input-row">
           <input type="file" id="jsonFileInput" class="file-input" accept=".json,.jsonl" />
@@ -397,11 +392,6 @@
             <div class="stat-sub" id="statTimeSec">Đo từ lúc đọc đến commit</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">Tốc độ lập chỉ mục</div>
-            <div class="stat-value" id="statThroughput">—</div>
-            <div class="stat-sub">bản ghi / giây</div>
-          </div>
-          <div class="stat-box">
             <div class="stat-label">Dung lượng chỉ mục</div>
             <div class="stat-value" id="statSize">—</div>
             <div class="stat-sub" id="statSkipped">Bỏ qua: 0</div>
@@ -412,9 +402,6 @@
       <!-- KHỐI 2: TÌM KIẾM TRÊN BỘ CHỈ MỤC VỪA TẠO -->
       <section class="card">
         <h2 class="card-title">2. Tìm kiếm trực tiếp trên bộ chỉ mục vừa nạp</h2>
-        <p class="card-subtitle">
-          Truy vấn BM25 trực tiếp trên <code>storage/dev_lucene_index</code> và đo thời gian phản hồi thực tế.
-        </p>
 
         <div class="input-row">
           <input
@@ -442,7 +429,6 @@
       const statSource = document.getElementById("statSource");
       const statTime = document.getElementById("statTime");
       const statTimeSec = document.getElementById("statTimeSec");
-      const statThroughput = document.getElementById("statThroughput");
       const statSize = document.getElementById("statSize");
       const statSkipped = document.getElementById("statSkipped");
 
@@ -466,8 +452,6 @@
         const ms = Number(stats.indexingTimeMs || 0);
         statTime.textContent = `${ms.toLocaleString("vi-VN")} ms`;
         statTimeSec.textContent = `(${(ms / 1000).toFixed(2)} giây)`;
-        const docsPerSec = ms > 0 ? Math.round((stats.indexedDocs * 1000) / ms) : stats.indexedDocs;
-        statThroughput.textContent = docsPerSec.toLocaleString("vi-VN");
         const mb = (Number(stats.indexSizeBytes || 0) / (1024 * 1024)).toFixed(2);
         statSize.textContent = `${mb} MB`;
         statSkipped.textContent = `Bỏ qua: ${stats.skippedDocs || 0}`;
@@ -541,12 +525,10 @@
           devResultsList.innerHTML = docs
             .map((doc) => {
               const safeUrl = escapeAttr(doc.url || "#");
-              const scoreText = typeof doc.score === "number" ? doc.score.toFixed(2) : "—";
               return `
                 <article class="result-item">
                   <div class="result-top">
                     <span class="result-url">${escapeHtml(doc.url || "")}</span>
-                    <span class="score-pill">BM25: ${scoreText}</span>
                   </div>
                   <a class="result-title" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${renderHighlighted(doc.title || doc.url || "")}</a>
                   <p class="result-snippet">${renderHighlighted(doc.snippet || "")}</p>
